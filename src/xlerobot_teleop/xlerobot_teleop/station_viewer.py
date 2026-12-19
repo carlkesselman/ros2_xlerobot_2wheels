@@ -136,6 +136,7 @@ class StationViewer(Node):
                         Camera("right wrist", gp("right_topic"))]
         self.engaged = None           # None until leader_arms says
         self.arms_status = None       # leader_arms' guard: {"fault": ..., "fault_seq": ..., "hot": {...}}
+        self.glasses = None           # glasses_head: {"tracking": bool, "following": bool}, None without it
         self.robot_guard = None       # the robot's servo_guard: {"held": {controller: why}, "cut": {bus: why}, ...}
         self.alert = None             # (text, until): a guard trip, flashed over the head image
         self.status = None            # the recorder's last status (dict)
@@ -157,6 +158,7 @@ class StationViewer(Node):
         self.create_subscription(String, "/recorder/status", self.on_status, latched)
         self.create_subscription(String, "/leader_arms/status", self.on_arms_status, latched)
         self.create_subscription(String, "/servo_guard/status", self.on_robot_guard, latched)
+        self.create_subscription(String, "/glasses_head/status", self.on_glasses, latched)
         self.create_subscription(Joy, "joy", self.on_joy, 10)
         self.create_subscription(JointState, "/joint_states", self.on_joint_states, 10)
         self.create_subscription(String, "/robot_description", self.on_description, latched)
@@ -226,6 +228,14 @@ class StationViewer(Node):
                 why = next(iter({**status.get("cut", {}), **status.get("held", {})}.values()), "")
                 self.alert = (f"Robot guard: {why}", time.monotonic() + 5.0)
             self.robot_guard = status
+
+    def on_glasses(self, msg):
+        try:
+            status = json.loads(msg.data)
+        except ValueError:
+            return
+        with self.lock:
+            self.glasses = status
 
     def check_graph(self):
         alive = self.count_publishers("/leader_arms/engaged") > 0
@@ -409,6 +419,8 @@ class StationViewer(Node):
         font = self._font(pygame, fonts, max(26 if self.hud else 18, rect.height // 14))
         if cam.surface is None:
             msg = font.render(f"{cam.name}: waiting for {cam.topic}", True, DIM)
+            if msg.get_width() > rect.width - 12:   # a small tile: the topic doesn't fit
+                msg = font.render(f"{cam.name}: waiting", True, DIM)
             screen.blit(msg, msg.get_rect(center=rect.center))
             return None
         sw, sh = cam.surface.get_size()
@@ -529,6 +541,7 @@ class StationViewer(Node):
         with self.lock:
             engaged, status, status_arrival = self.engaged, self.status, self.status_arrival
             leader_alive, arms, robot = self.leader_alive, self.arms_status or {}, self.robot_guard or {}
+            glasses = self.glasses
         pad = bar.height // 5
         x = pad
 
@@ -545,6 +558,14 @@ class StationViewer(Node):
         # recorder
         text, bg, dot = self._recorder_text(status, status_arrival, now)
         x = self._pill(pygame, screen, font, text, bg, x, bar, pad, dot=dot) + pad
+
+        # the head following the glasses (glasses_head), when that runs
+        if glasses is not None:
+            if not glasses.get("tracking"):
+                text, bg = "no head tracking", AMBER
+            else:
+                text, bg = ("HEAD FOLLOWS", BLUE) if glasses.get("following") else ("head still", GREY)
+            x = self._pill(pygame, screen, font, text, bg, x, bar, pad) + pad
 
         # why the guard stopped the arms, and hot servos: these push the button hints out when there's no room
         notes = []

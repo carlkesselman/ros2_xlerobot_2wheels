@@ -5,6 +5,7 @@ On rosie (the Pi 5), through tools/station.sh:
     tools/station.sh                        everything, viewer full screen on rosie's monitor
     tools/station.sh leader_arms:=false     gamepad and viewer only
     tools/station.sh hud:=true              the viewer laid out for the Viture glasses (display:=N picks the monitor)
+    tools/station.sh hud:=true head_tracking:=true   and the head camera follows the glasses while L1 is held
 
 The same launch runs on the Mac (pixi run bash -c 'source install/setup.bash && ros2 launch xlerobot_teleop
 station.launch.py'), with the viewer in a window.
@@ -13,6 +14,7 @@ What it starts:
   teleop.launch.py with_base:=false   joy_node, teleop_twist_joy (base, RB held), head_teleop (d-pad)
   leader_arms                         the SO-101 leaders -> the arm controllers; engage_button toggles it
   station_viewer                      cameras + leader and recorder status; recorder keys and buttons
+  glasses_head                        (head_tracking:=true) the head follows the Viture glasses while L1 is held
 
 The robot side is bringup on elroy (teleop_joy:=false with_arms:=true with_head:=true cameras:=true); the recorder
 runs on the Mac (tools/lerobot.sh record) and takes its keep / redo / stop from the station.
@@ -53,6 +55,11 @@ def _station(context):
             package="xlerobot_teleop", executable="leader_arms", output="screen",
             parameters=[{"engage_button": engage}],
         ))
+    if truth("head_tracking"):
+        actions.append(Node(
+            package="xlerobot_teleop", executable="glasses_head", output="screen",
+            parameters=[{"joy_layout": layout}],
+        ))
     if truth("viewer"):
         actions.append(Node(
             package="xlerobot_teleop", executable="station_viewer", output="screen",
@@ -81,5 +88,7 @@ def generate_launch_description():
         # the viewer's layout for see-through glasses (the Viture Luma Pro), and the monitor it goes full screen on
         DeclareLaunchArgument("hud", default_value="false"),
         DeclareLaunchArgument("display", default_value="0"),
+        # the head camera follows the Viture glasses while the follow button (L1) is held (glasses_head)
+        DeclareLaunchArgument("head_tracking", default_value="false"),
         OpaqueFunction(function=_station),
     ])

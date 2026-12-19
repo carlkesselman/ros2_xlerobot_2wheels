@@ -84,6 +84,7 @@ Python, launch and config changes take effect at the next start (`--symlink-inst
 | d-pad | | point the head |
 | | f | full screen on / off |
 | | h | HUD layout for the Viture glasses on / off |
+| L1 held | | the head follows the glasses (`head_tracking:=true`) |
 
 The 8BitDo's letters are Nintendo-style, and PlayStation mode maps the buttons by position: X is the top face button,
 Y the left one. On a real PlayStation pad the same buttons are triangle, options and share.
@@ -147,6 +148,28 @@ The glasses take DisplayPort over USB-C:
 - **rosie:** the Pi 5 only has micro-HDMI out, so the glasses need an HDMI to USB-C adapter that also powers them
   (Viture sells one). Unplug the monitor, or use `display:=` to pick the glasses.
 
+### The head follows the glasses
+
+`tools/station.sh hud:=true head_tracking:=true` adds `glasses_head`: **hold L1** and the robot's head turns as
+your head turns from the moment you pressed it, from wherever the robot's head was. Let go and it stays there, so
+you can look down at the leader arms or turn back to face forward without moving it, like lifting a mouse. Press
+again to carry on. The bar shows **HEAD FOLLOWS** (blue) while it follows, **head still** while not, and **no head
+tracking** (amber) when the glasses aren't streaming. The d-pad still points the head while L1 is up.
+
+The glasses' yaw drives the pan and their pitch the tilt; tilting your head sideways does nothing. Parameters:
+`gain` (1: the robot turns as far as you do), `follow_mode` (`hold` or `toggle`), `smoothing` (0.4),
+`follow_button`, and `yaw_left_sign` / `pitch_up_sign` (+1 both on the Luma Pro, checked 2026-12-19: yaw grows
+turning left, pitch looking up).
+
+The glasses' IMU is read over USB (`viture_imu.py`, Viture's first protocol, no Viture SDK; the Luma Pro streams
+roll, pitch and yaw at 60 Hz). `python3 src/xlerobot_teleop/xlerobot_teleop/viture_imu.py` prints them for 10 s.
+The hidraw devices are root-only without this udev rule, installed on rosie 2026-12-19:
+
+```bash
+echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="35ca", MODE="0660", GROUP="plugdev"' | sudo tee /etc/udev/rules.d/70-viture.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=hidraw
+```
+
 The same launch runs on the Mac (`tools/station.sh` there uses pixi's default environment, in a window), for
 training next to the Mac with the leader arms on a long USB cable.
 
@@ -173,6 +196,12 @@ joint_state_broadcaster). The thresholds are leader_arms parameters (`stall_erro
 
 A trip pauses the recording like any disengage. Look at the arm before engaging again: something is in the way, or
 the joint can't reach where the leader asks.
+
+A stall trip also logs the arm's pose in leader_arms' log (station.sh's terminal): per joint the command, where the
+follower is, the error and the leader's own angle before any clamp (marked when it is past the model's limit), then
+elbow + wrist_flex against the folded-arm limit at that roll and how far that limit was lifting the wrist. That is
+the pose to measure a new limit from. A follower reading of exactly a limit plus 0.1 rad may be beyond it: the driver
+clamps what it reports.
 
 ### The robot's own guard
 

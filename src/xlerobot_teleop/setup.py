@@ -35,6 +35,7 @@ setup(
             "head_teleop = xlerobot_teleop.head_teleop:main",
             "station_viewer = xlerobot_teleop.station_viewer:main",
             "servo_guard = xlerobot_teleop.servo_guard:main",
+            "glasses_head = xlerobot_teleop.glasses_head:main",
         ],
     },
 )
