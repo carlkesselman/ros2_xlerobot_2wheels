@@ -20,7 +20,14 @@ redo, stop), which record.py treats like the keys in its own terminal.
   keep   end the episode now and keep it; during the reset, end the reset      right arrow, enter / tap keep button
   redo   throw the episode away and record it again                             left arrow, r / redo button
   stop   keep the episode and stop recording                                    q / hold the keep button 1.5 s
-f toggles full screen. Closing the window or ctrl-c quits.
+f toggles full screen, h the HUD layout. Closing the window or ctrl-c quits.
+
+HUD layout (hud:=true), for see-through video glasses such as the Viture Luma Pro (1920x1200, docs/operator-station.md):
+black shows as clear on them, so the background stays black and nothing is filled where there is no image. The status
+bar moves to the top, the head camera sits in the middle, and the wrist cameras sit in the lower corners beside it.
+Everything stays inside hud_margin of the edges, where the optics blur. The button hints are left out.
+display picks the monitor the full-screen window opens on (0 = the first; the sizes of all of them are logged at
+start), for glasses plugged into a machine that has its own screen too.
 
 The cameras are the light copies cameras.launch.py makes for viewers (<camera>/viewer/compressed, JPEG at
 viewer_fps 10), so three of them cost about 1.3 MB/s of wifi on top of what the recorder pulls. For smoother
@@ -103,6 +110,10 @@ class StationViewer(Node):
         p("redo_button", -1)
         p("stale_s", 1.0)            # a camera with no frame for this long is drawn as stale
         p("snapshot_path", "")        # a PNG of the window every 2 s, to check it from elsewhere ("" = off)
+        p("hud", False)               # the layout for see-through glasses (module docstring)
+        p("hud_margin", 0.04)         # HUD: the share of the width and height kept clear at each edge
+        p("hud_wrist_scale", 0.3)     # HUD: a wrist camera's width as a share of the head image's
+        p("display", 0)               # the monitor the full-screen window opens on
         gp = lambda name: self.get_parameter(name).value  # noqa: E731
 
         layout = gp("joy_layout")
@@ -115,6 +126,10 @@ class StationViewer(Node):
         self.window_size = tuple(int(v) for v in gp("window_size"))
         self.stale_s = gp("stale_s")
         self.snapshot_path = gp("snapshot_path")
+        self.hud = gp("hud")
+        self.hud_margin = min(max(gp("hud_margin"), 0.0), 0.3)
+        self.hud_wrist_scale = min(max(gp("hud_wrist_scale"), 0.1), 0.45)
+        self.display = gp("display")
 
         self.lock = threading.Lock()
         self.cameras = [Camera("head", gp("head_topic")), Camera("left wrist", gp("left_topic")),
@@ -262,6 +277,12 @@ class StationViewer(Node):
 
         pygame.init()
         pygame.display.set_caption("XLeRobot station")
+        sizes = pygame.display.get_desktop_sizes()
+        if not 0 <= self.display < len(sizes):
+            self.get_logger().warn(f"display {self.display} doesn't exist, using 0")
+            self.display = 0
+        self.get_logger().info("displays: " + ", ".join(f"{i}: {w}x{h}" for i, (w, h) in enumerate(sizes))
+                               + f"; using {self.display}{' (HUD layout)' if self.hud else ''}")
         screen = self._set_mode(pygame)
         clock = pygame.time.Clock()
         fonts = {}
@@ -283,6 +304,8 @@ class StationViewer(Node):
                     elif event.key == pygame.K_f:
                         self.fullscreen = not self.fullscreen
                         screen = self._set_mode(pygame)
+                    elif event.key == pygame.K_h:
+                        self.hud = not self.hud
             self._draw(pygame, screen, fonts)
             pygame.display.flip()
             if self.snapshot_path and time.monotonic() - last_snapshot > 2.0:
@@ -293,10 +316,10 @@ class StationViewer(Node):
 
     def _set_mode(self, pygame):
         if self.fullscreen:
-            screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+            screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN, display=self.display)
             pygame.mouse.set_visible(False)
         else:
-            screen = pygame.display.set_mode(self.window_size, pygame.RESIZABLE)
+            screen = pygame.display.set_mode(self.window_size, pygame.RESIZABLE, display=self.display)
             pygame.mouse.set_visible(True)
         return screen
 
@@ -308,9 +331,19 @@ class StationViewer(Node):
     def _draw(self, pygame, screen, fonts):
         now = time.monotonic()
         W, H = screen.get_size()
-        screen.fill(BG)
-        bar_h = max(34, H // 12)
-        rects = [pygame.Rect(*map(int, r)) for r in self._tiles(W, H - bar_h)]
+        if self.hud:
+            screen.fill((0, 0, 0))   # clear on the glasses
+            mx, my = int(W * self.hud_margin), int(H * self.hud_margin)
+            bar_h = max(34, H // 13)
+            bar = pygame.Rect(mx, my, W - 2 * mx, bar_h)
+            gap = max(6, H // 100)
+            area = (mx, my + bar_h + gap, W - 2 * mx, H - 2 * my - bar_h - gap)
+            rects = [pygame.Rect(*map(int, r)) for r in self._hud_tiles(*area, self.hud_wrist_scale, gap)]
+        else:
+            screen.fill(BG)
+            bar_h = max(34, H // 12)
+            bar = pygame.Rect(0, H - bar_h, W, bar_h)
+            rects = [pygame.Rect(*map(int, r)) for r in self._tiles(W, H - bar_h)]
         head_rect = rects[0]
         drawn = [self._draw_camera(pygame, screen, fonts, cam, rect, now) for cam, rect in zip(self.cameras, rects)]
         self._draw_head_pose(pygame, screen, fonts, drawn[0] or head_rect, now)
@@ -321,7 +354,21 @@ class StationViewer(Node):
             self._draw_banner(pygame, screen, fonts, alert[0], head_rect, bg=(150, 20, 20, 220))
         elif banner:
             self._draw_banner(pygame, screen, fonts, banner[0], head_rect)
-        self._draw_bar(pygame, screen, fonts, pygame.Rect(0, H - bar_h, W, bar_h), now)
+        self._draw_bar(pygame, screen, fonts, bar, now)
+
+    @staticmethod
+    def _hud_tiles(x, y, W, H, k, gap):
+        """[head, left wrist, right wrist] as (x, y, w, h) for the HUD: the head (4:3) centred across the area and at
+        its top, right under the bar, a wrist camera k times its width beside it on each side, bottoms aligned. The
+        left wrist goes on the left. What height is left over stays clear at the bottom, to see the leader arms."""
+        hw = min((W - 2 * gap) / (1 + 2 * k), H * 4 / 3)
+        hh = hw * 3 / 4
+        ww, wh = hw * k, hw * k * 3 / 4
+        hx, hy = x + (W - hw) / 2, y
+        bottom = hy + hh
+        return [(hx, hy, hw, hh),
+                (hx - gap - ww, bottom - wh, ww, wh),
+                (hx + hw + gap, bottom - wh, ww, wh)]
 
     @staticmethod
     def _tiles(W, H):
@@ -348,7 +395,8 @@ class StationViewer(Node):
 
     def _draw_camera(self, pygame, screen, fonts, cam, rect, now):
         """Draws the camera into rect. Returns the image's rect, None while there is no frame yet."""
-        pygame.draw.rect(screen, TILE, rect)
+        if not self.hud:   # on the glasses an empty tile stays clear
+            pygame.draw.rect(screen, TILE, rect)
         with self.lock:   # on_frame appends to cam.arrivals from the executor thread
             data, seq, arrival, fps = cam.data, cam.seq, cam.arrival, cam.fps(now)
         if data is not None and seq != cam.drawn_seq:
@@ -358,7 +406,7 @@ class StationViewer(Node):
             except pygame.error as e:
                 self.get_logger().warn(f"{cam.name}: frame does not decode: {e}", throttle_duration_sec=5.0)
             cam.drawn_seq = seq
-        font = self._font(pygame, fonts, max(18, rect.height // 14))
+        font = self._font(pygame, fonts, max(26 if self.hud else 18, rect.height // 14))
         if cam.surface is None:
             msg = font.render(f"{cam.name}: waiting for {cam.topic}", True, DIM)
             screen.blit(msg, msg.get_rect(center=rect.center))
@@ -517,7 +565,9 @@ class StationViewer(Node):
             screen.blit(msg, msg.get_rect(midleft=(x, bar.centery)))
             x += msg.get_width() + 2 * pad
 
-        # button hints, right-aligned, dropped if they don't fit
+        # button hints, right-aligned, dropped if they don't fit; not on the HUD, where the view is precious
+        if self.hud:
+            return
         hint = (f"{self.keep_name}: keep   hold {self.keep_name}: stop   {self.redo_name}: redo   "
                 f"{self.engage_name}: arms on/off")
         msg = small.render(hint, True, DIM)

@@ -83,6 +83,7 @@ Python, launch and config changes take effect at the next start (`--symlink-inst
 | R (right shoulder) held + left stick | | drive the base |
 | d-pad | | point the head |
 | | f | full screen on / off |
+| | h | HUD layout for the Viture glasses on / off |
 
 The 8BitDo's letters are Nintendo-style, and PlayStation mode maps the buttons by position: X is the top face button,
 Y the left one. On a real PlayStation pad the same buttons are triangle, options and share.
@@ -124,6 +125,27 @@ Options, as `station.launch.py` arguments through `tools/station.sh`:
 - `joy_layout:=...`: another gamepad mode (`ps` on rosie, `sdl` on the Mac, `linux` for joystick.yaml's pad).
 
 To check the viewer without looking at it, the `snapshot_path` parameter writes a PNG of the window every 2 s.
+
+### On the Viture glasses (HUD)
+
+`tools/station.sh hud:=true` lays the viewer out for see-through video glasses, the Viture Luma Pro (1920x1200,
+16:10). The glasses show black as clear, so:
+
+- the background is black and nothing is drawn where there's no image, so the room and the leader arms stay visible
+  around the picture, and more so in the strip at the bottom;
+- the status bar (arms, recorder, guard, hot servos) is at the top, the head camera under it in the middle, and the
+  wrist cameras beside it, left wrist on the left, in the lower corners;
+- everything stays 4 % in from the edges (`hud_margin`), where the optics blur, and the button hints are left out.
+
+`h` in the window switches between the HUD and the monitor layout. `hud_wrist_scale` (0.3) is a wrist camera's width
+as a share of the head image's. Turn the glasses' own dimming up for a solid picture, down to see the room more.
+
+The glasses take DisplayPort over USB-C:
+
+- **Mac:** plug them straight into a USB-C port. They become a second monitor, so `display:=1` puts the full-screen
+  viewer on them. The viewer logs every display's size at start (`displays: 0: ..., 1: 1920x1200`).
+- **rosie:** the Pi 5 only has micro-HDMI out, so the glasses need an HDMI to USB-C adapter that also powers them
+  (Viture sells one). Unplug the monitor, or use `display:=` to pick the glasses.
 
 The same launch runs on the Mac (`tools/station.sh` there uses pixi's default environment, in a window), for
 training next to the Mac with the leader arms on a long USB cable.

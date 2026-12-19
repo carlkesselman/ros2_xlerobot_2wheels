@@ -4,6 +4,7 @@ On rosie (the Pi 5), through tools/station.sh:
 
     tools/station.sh                        everything, viewer full screen on rosie's monitor
     tools/station.sh leader_arms:=false     gamepad and viewer only
+    tools/station.sh hud:=true              the viewer laid out for the Viture glasses (display:=N picks the monitor)
 
 The same launch runs on the Mac (pixi run bash -c 'source install/setup.bash && ros2 launch xlerobot_teleop
 station.launch.py'), with the viewer in a window.
@@ -59,6 +60,8 @@ def _station(context):
                 "joy_layout": layout,
                 "fullscreen": truth("fullscreen"),
                 "head_topic": LaunchConfiguration("head_topic").perform(context),
+                "hud": truth("hud"),
+                "display": int(LaunchConfiguration("display").perform(context)),
             }],
         ))
     return actions
@@ -75,5 +78,8 @@ def generate_launch_description():
         # the 10 fps viewer copy; /cameras/head/color/image_raw/compressed is the 30 fps stream
         DeclareLaunchArgument("head_topic", default_value="/cameras/head/viewer/compressed"),
         DeclareLaunchArgument("split_stick", default_value="false"),
+        # the viewer's layout for see-through glasses (the Viture Luma Pro), and the monitor it goes full screen on
+        DeclareLaunchArgument("hud", default_value="false"),
+        DeclareLaunchArgument("display", default_value="0"),
         OpaqueFunction(function=_station),
     ])
