@@ -54,9 +54,11 @@ class GlassesHead(Node):
         p("smoothing", 0.4)            # 0: none; towards 1: smoother and later (exponential, per tick)
         p("deadband_deg", 0.3)         # changes smaller than this aren't sent
         # The glasses' yaw and pitch against the head's pan (+ left) and tilt (+ up); -1 flips one that comes out
-        # backwards. Checked on the Luma Pro (docs/operator-station.md).
+        # backwards. On the Luma Pro yaw grows turning left and pitch falls looking up: the reported pitch is the
+        # elevation of the IMU's -x axis, which points back out of the frame (2026-12-28, tilt came out backwards
+        # with +1). Both hold whichever way the glasses' roll settles (near 0 or near 180).
         p("yaw_left_sign", 1.0)
-        p("pitch_up_sign", 1.0)
+        p("pitch_up_sign", -1.0)
         p("pan_joint", "head_pan_joint")
         p("tilt_joint", "head_tilt_joint")
         p("pan_left_sign", 1.0)        # head_teleop's: positive pan turns left, positive tilt looks up

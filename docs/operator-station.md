@@ -148,6 +148,19 @@ The glasses take DisplayPort over USB-C:
 - **rosie:** the Pi 5 only has micro-HDMI out, so the glasses need an HDMI to USB-C adapter that also powers them
   (Viture sells one). Unplug the monitor, or use `display:=` to pick the glasses.
 
+On rosie the glasses run at 60 Hz: at the 90 Hz they ask for, text looked fuzzy and doubled through the HDMI adapter
+(2026-12-19). rosie's kanshi sets it whenever they're plugged in, in `~/.config/kanshi/config`:
+
+```
+profile viture {
+    output "CVT VITURE 0x88888800" mode 1920x1200@60Hz
+}
+```
+
+The glasses take their power from rosie's USB, so rosie needs the official 27 W (5 V 5 A) supply. On a 3 A supply
+(a Mac charger, say) the Pi 5 caps its USB at 600 mA, and with the glasses, gamepad, bus boards and camera it
+browned out and hung twice. `vcgencmd get_throttled` should say `0x0`.
+
 ### The head follows the glasses
 
 `tools/station.sh hud:=true head_tracking:=true` adds `glasses_head`: **hold L1** and the robot's head turns as
@@ -158,8 +171,8 @@ tracking** (amber) when the glasses aren't streaming. The d-pad still points the
 
 The glasses' yaw drives the pan and their pitch the tilt; tilting your head sideways does nothing. Parameters:
 `gain` (1: the robot turns as far as you do), `follow_mode` (`hold` or `toggle`), `smoothing` (0.4),
-`follow_button`, and `yaw_left_sign` / `pitch_up_sign` (+1 both on the Luma Pro, checked 2026-12-19: yaw grows
-turning left, pitch looking up).
+`follow_button`, and `yaw_left_sign` / `pitch_up_sign` (+1 and -1 on the Luma Pro: yaw grows turning left, pitch
+falls looking up. The tilt was backwards with +1, found on the robot 2026-12-28).
 
 The glasses' IMU is read over USB (`viture_imu.py`, Viture's first protocol, no Viture SDK; the Luma Pro streams
 roll, pitch and yaw at 60 Hz). `python3 src/xlerobot_teleop/xlerobot_teleop/viture_imu.py` prints them for 10 s.
