@@ -30,7 +30,8 @@ The guard: a servo that can't reach its command pushes at full effort until it d
 wrist_flex did that against an obstruction for almost two hours, reached 85 C and shut down (the joint's second
 servo). So, while engaged:
   - stall: an arm joint (not a gripper: gripping is a deliberate stall) further than stall_error from its command
-    for stall_s disengages;
+    for stall_s disengages, and logs the arm's pose (command, actual and the leader for each joint, elbow + wrist
+    against the folded-arm limit) so the place it stuck can be measured;
   - heat: any arm servo, grippers too, at temp_stop disengages (servo temperatures from /dynamic_joint_states,
     read twice a second, each the median of its last 5 readings: single readings glitch 8-40 C high), and engaging
     is refused while one is at temp_resume or more;
@@ -85,8 +86,9 @@ def sign_magnitude(value, sign_bit):
     return -magnitude if value & (1 << sign_bit) else magnitude
 
 
-def map_step(leader, lcal, fcal, mode):
-    """Leader servo step -> follower servo step. cal = (range_min, range_max)."""
+def map_step(leader, lcal, fcal, mode, clamp=True):
+    """Leader servo step -> follower servo step. cal = (range_min, range_max). clamp=False leaves it past the
+    follower's range, to say how far the leader asks beyond it."""
     lmin, lmax = lcal
     fmin, fmax = fcal
     if mode == "range":
@@ -94,7 +96,7 @@ def map_step(leader, lcal, fcal, mode):
         step = fmin + frac * (fmax - fmin)
     else:
         step = (fmin + fmax) / 2 + (leader - (lmin + lmax) / 2)
-    return min(max(step, fmin), fmax)
+    return min(max(step, fmin), fmax) if clamp else step
 
 
 def step_to_angle(step, zero_step):
@@ -207,7 +209,9 @@ class LeaderArms(Node):
             if port is None:
                 raise RuntimeError(f"{side} leader: no serial port with serial {gp(f'{side}_serial').value}")
             bus = LeaderBus(port)
-            arm = {"bus": bus, "joints": {}, "failures": 0}
+            arm = {"bus": bus, "joints": {}, "failures": 0,
+                   "leader": {},       # joint -> the leader's angle mapped 1:1, before any clamp (for the trip log)
+                   "wrist_lift": 0.0}  # how far the folded-arm limit last lifted the wrist command, rad
             for j in ALL_JOINTS:
                 jd = dims["joints"][j]
                 m = -jd["direction"]   # the model's limits, as in ros2_control.xacro but without limit_margin
@@ -323,10 +327,10 @@ class LeaderArms(Node):
             self.status_pub.publish(String(data=json.dumps(status)))
             self.last_status = status
 
-    def trip(self, why, relax_grippers=()):
+    def trip(self, why, relax_grippers=(), pose=""):
         self.fault = why
         self.fault_seq += 1
-        self.get_logger().error(f"guard: {why} - disengaging")
+        self.get_logger().error(f"guard: {why} - disengaging" + (f"\n{pose}" if pose else ""))
         self.set_engaged(False, relax_grippers=relax_grippers)
 
     def hold_where_stuck(self, relax_grippers=()):
@@ -426,12 +430,16 @@ class LeaderArms(Node):
                 mode = "range" if j == "gripper" else self.mode
                 step = map_step(pos[IDS[j]], jc["lcal"], jc["fcal"], mode)
                 angle = min(max(step_to_angle(step, jc["zero"]), jc["lo"]), jc["hi"])
+                arm["leader"][j] = step_to_angle(map_step(pos[IDS[j]], jc["lcal"], jc["fcal"], mode, clamp=False),
+                                                 jc["zero"])
                 start = self.start_pose[jc["name"]]
                 target[j] = start + blend * (angle - start)
             # folded, the wrist bending back meets the upper arm (the camera first, rolled about 180 degrees): lift it
             # to where it clears
-            target["wrist_flex"] = max(target["wrist_flex"],
-                                       self.elbow_plus_wrist_min(target["wrist_roll"]) - target["elbow_flex"])
+            lifted = max(target["wrist_flex"],
+                         self.elbow_plus_wrist_min(target["wrist_roll"]) - target["elbow_flex"])
+            arm["wrist_lift"] = lifted - target["wrist_flex"]
+            target["wrist_flex"] = lifted
             for j, jc in arm["joints"].items():
                 self.last_target[jc["name"]] = target[j]
             for pub, joints in ((arm["arm_pub"], ARM_JOINTS), (arm["grip_pub"], ("gripper",))):
@@ -459,6 +467,38 @@ class LeaderArms(Node):
                     break
         return limit + self.elbow_plus_wrist_margin
 
+    def pose_report(self, side, arm):
+        """The arm's pose at a stall, for the log: per joint the command, where the follower is, the error, and the
+        leader's own angle before any clamp (past the model's limits it is marked); then elbow + wrist_flex against
+        the folded-arm limit at this roll. Degrees, except the elbow + wrist sums, in rad like robot_dimensions.yaml.
+        A follower reading at exactly a joint's limit + limit_margin may be beyond it: the driver clamps reports."""
+        lines = [f"guard: {side} arm pose (deg)    command   actual    error   leader"]
+        val = {}
+        for j in ARM_JOINTS:
+            jc = arm["joints"][j]
+            cmd, act = self.last_target.get(jc["name"]), self.follower_state.get(jc["name"])
+            lead = arm["leader"].get(j)
+            val[j] = (cmd, act)
+            if cmd is None or act is None:
+                lines.append(f"guard:   {j:13s}  (no command or state)")
+                continue
+            note = ""
+            if lead is not None and not jc["lo"] <= lead <= jc["hi"]:
+                note = (f"  past the model's {math.degrees(jc['hi'] if lead > jc['hi'] else jc['lo']):+.0f}, "
+                        "clamped")
+            lead_s = f"{math.degrees(lead):+8.1f}" if lead is not None else "       ?"
+            lines.append(f"guard:   {j:13s} {math.degrees(cmd):+8.1f} {math.degrees(act):+8.1f} "
+                         f"{math.degrees(act - cmd):+8.1f} {lead_s}{note}")
+        (ec, ea), (wc, wa), (rc, ra) = val["elbow_flex"], val["wrist_flex"], val["wrist_roll"]
+        if None not in (ec, ea, wc, wa, rc, ra):
+            limit = self.elbow_plus_wrist_min(rc)
+            roll = abs((math.degrees(ra) + 180.0) % 360.0 - 180.0)
+            lines.append(f"guard:   elbow + wrist_flex: command {ec + wc:+.3f} rad, actual {ea + wa:+.3f} rad; "
+                         f"folded-arm limit {limit:+.3f} rad (margin included) at the commanded roll; "
+                         f"actual roll {roll:.0f} deg from straight, "
+                         f"lifting the wrist {math.degrees(arm['wrist_lift']):.1f} deg")
+        return "\n".join(lines)
+
     def stalled(self, side, arm, blend):
         """True, after disengaging, if one of the arm's joints has stayed further than stall_error from the last
         command sent, without getting any closer, for stall_s. A joint that trails a fast leader keeps moving, so it
@@ -479,7 +519,7 @@ class LeaderArms(Node):
             self.stall_since[name] = (since, where)
             if now - since >= self.stall_s:
                 self.trip(f"{side} {j} stuck {math.degrees(abs(last - measured)):.0f} deg short of its command "
-                          f"for {self.stall_s:.0f} s")
+                          f"for {self.stall_s:.0f} s", pose=self.pose_report(side, arm))
                 return True
         return False
 
