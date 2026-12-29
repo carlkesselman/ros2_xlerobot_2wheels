@@ -9,9 +9,10 @@ While it isn't following, nothing is sent, so the d-pad (head_teleop) and anythi
 
 The glasses' orientation comes from their own IMU fusion over USB (viture_imu.py; it needs the udev rule in
 docs/operator-station.md): their yaw turns the head's pan and their pitch its tilt, and roll (tilting your head
-sideways) does nothing. gain scales both (1: the robot's head turns as far as yours). The targets are clamped to the joints' limits from /robot_description, and pan further to
-pan_limit_deg either side: the URDF allows +-183 deg, but on 2026-12-28 the pan stalled near 123 deg, short of a
-136 deg target built up over several clutches, and servo_guard held the head. They go to
+sideways) does nothing. gain scales both (1: the robot's head turns as far as yours). The targets are clamped to the
+joints' limits from /robot_description, and pan further to pan_limit_deg either side: the URDF allows +-183 deg, but
+on 2026-12-28 the pan stalled near 123 deg, short of a 136 deg target built up over several clutches, and servo_guard
+held the head. They go to
 /head_controller/joint_trajectory as single points, like head_teleop's.
 
 Starting to follow releases a servo_guard hold, but only one on the head alone (it sends servo_guard "reset", as
@@ -40,8 +41,9 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from xlerobot_teleop import viture_imu
 
 # The follow button per joy_layout: the left shoulder button. ps: L1 on rosie's 8BitDo (joystick_ps.yaml);
-# linux: evdev order, LB = 4; sdl: SDL GameController, leftshoulder = 9.
-FOLLOW_BUTTON = {"ps": 4, "linux": 4, "sdl": 9}
+# linux: LB = 6 (joystick.yaml's pad, where 4 is Y, station.launch.py's engage button); sdl: SDL GameController,
+# leftshoulder = 9.
+FOLLOW_BUTTON = {"ps": 4, "linux": 6, "sdl": 9}
 
 
 def wrap(a):
