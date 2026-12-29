@@ -25,7 +25,6 @@ setup(
     maintainer_email="tfoldi@xsi.hu",
     description="Teleop (joystick, leader arms, head, station viewer) and safety nodes for XLeRobot",
     license="Apache-2.0",
-    tests_require=["pytest"],
     entry_points={
         "console_scripts": [
             "safety_supervisor = xlerobot_teleop.safety_supervisor:main",

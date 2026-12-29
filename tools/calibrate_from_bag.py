@@ -32,9 +32,9 @@ import sys
 import cv2
 import cv2.aruco as aruco
 import numpy as np
+from mcap.exceptions import EndOfFile
 from mcap.records import Channel, Message, Schema
 from mcap.stream_reader import StreamReader
-from mcap.exceptions import EndOfFile
 from mcap_ros2.decoder import Decoder
 
 from calibrate_camera_charuco import detect_charuco, write_camera_info
@@ -131,7 +131,7 @@ def calibrate_with_outlier_rejection(all_corners, all_ids, board, image_size, la
         try:
             ret, cm, dc, _, _, _, _, per_view = aruco.calibrateCameraCharucoExtended(
                 corners, ids, board, image_size, init_camera_matrix.copy(), None, flags=CALIB_FLAGS)
-        except Exception as e:
+        except cv2.error as e:
             print(f"{label} round {round_num}: calibration failed ({e})")
             break
         n = len(corners)

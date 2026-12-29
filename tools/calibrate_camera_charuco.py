@@ -188,7 +188,7 @@ def calibrate_with_outlier_rejection(all_corners, all_ids, board, image_size, la
         try:
             ret, cm, dc, _, _, _, _, per_view = aruco.calibrateCameraCharucoExtended(
                 corners, ids, board, image_size, init_camera_matrix.copy(), None, flags=CALIB_FLAGS)
-        except Exception as e:
+        except cv2.error as e:
             print(f"{label} round {round_num}: calibration failed ({e})")
             break
         n = len(corners)

@@ -25,7 +25,7 @@ MIN_PARALLAX_DEG = 8.0
 
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds")
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds")
 
 
 def _point_dict(p):

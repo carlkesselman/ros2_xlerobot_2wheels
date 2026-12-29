@@ -119,7 +119,7 @@ class GlassesHead(Node):
             try:
                 imu = viture_imu.VitureImu()
             except OSError as e:
-                self.get_logger().warn(f"no head tracking: {e} (unplugged, or the udev rule in "
+                self.get_logger().warning(f"no head tracking: {e} (unplugged, or the udev rule in "
                                        "docs/operator-station.md?)", throttle_duration_sec=30.0)
                 time.sleep(2.0)
                 continue
@@ -134,9 +134,9 @@ class GlassesHead(Node):
                     with self.lock:
                         self.angles = (math.radians(rpy[2]), math.radians(rpy[1]))
                         self.angles_time = last
-                self.get_logger().warn("glasses: the IMU stopped; opening them again")
+                self.get_logger().warning("glasses: the IMU stopped; opening them again")
             except OSError as e:
-                self.get_logger().warn(f"glasses: {e}")
+                self.get_logger().warning(f"glasses: {e}")
             try:
                 imu.close()
             except OSError:
@@ -159,10 +159,10 @@ class GlassesHead(Node):
         if on:
             angles = self.glasses_angles()
             if angles is None:
-                self.get_logger().warn("follow: no orientation from the glasses", throttle_duration_sec=5.0)
+                self.get_logger().warning("follow: no orientation from the glasses", throttle_duration_sec=5.0)
                 return
             if not all(j in self.measured for j in self.joints):
-                self.get_logger().warn("follow: no head joint states (bringup with_head:=true?)",
+                self.get_logger().warning("follow: no head joint states (bringup with_head:=true?)",
                                        throttle_duration_sec=5.0)
                 return
             self.release_head_hold()
@@ -181,7 +181,7 @@ class GlassesHead(Node):
     def release_head_hold(self):
         held, cut = self.guard.get("held", {}), self.guard.get("cut", {})
         if set(held) == {"head_controller"} and not cut:
-            self.get_logger().warn(f"follow: releasing servo_guard's head hold ({held['head_controller']})")
+            self.get_logger().warning(f"follow: releasing servo_guard's head hold ({held['head_controller']})")
             self.guard_pub.publish(String(data="reset"))
 
     def on_joint_states(self, msg):
@@ -216,7 +216,7 @@ class GlassesHead(Node):
         if not self.following:
             return
         if angles is None:
-            self.get_logger().warn("follow: the glasses stopped streaming; the head stays", throttle_duration_sec=5.0)
+            self.get_logger().warning("follow: the glasses stopped streaming; the head stays", throttle_duration_sec=5.0)
             return
         yaw0, pitch0, pan0, tilt0 = self.ref
         turned = (self.glasses_signs[0] * wrap(angles[0] - yaw0), self.glasses_signs[1] * (angles[1] - pitch0))

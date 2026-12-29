@@ -48,9 +48,10 @@ from pathlib import Path
 import rclpy
 from rcl_interfaces.msg import Log
 from rclpy.executors import SingleThreadedExecutor
-from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy, HistoryPolicy
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from rosidl_runtime_py.utilities import get_message
 from std_msgs.msg import Bool
+
 try:
     from textual.app import App, ComposeResult
     from textual.binding import Binding
@@ -617,7 +618,10 @@ echo "start finished"
 
     def validate(self):
         m = self.mon
-        say = lambda s: self.call_from_thread(self.say, s)
+
+        def say(s):
+            self.call_from_thread(self.say, s)
+
         results = []
 
         def rec(name, ok, detail=""):

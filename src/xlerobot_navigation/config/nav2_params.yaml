@@ -24,7 +24,7 @@ controller_server:
     controller_frequency: 10.0
     min_x_velocity_threshold: 0.001
     min_theta_velocity_threshold: 0.001
-    # diff_drive_controller has use_stamped_vel: true, see controllers.yaml.
+    # diff_drive_controller takes only TwistStamped, see controllers.yaml.
     enable_stamped_cmd_vel: true
     progress_checker_plugins: ["progress_checker"]
     goal_checker_plugins: ["goal_checker"]

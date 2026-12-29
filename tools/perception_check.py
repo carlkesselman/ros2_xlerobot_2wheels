@@ -13,13 +13,13 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import numpy as np  # noqa: E402
-import rclpy  # noqa: E402
-from rclpy.time import Time  # noqa: E402
-from tf2_ros import Buffer, TransformListener  # noqa: E402
+import numpy as np
+import rclpy
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformListener
+from xlerobot_object_perception.srv import DetectObjects
 
-import cube_pose_eval as cpe  # noqa: E402
-from xlerobot_object_perception.srv import DetectObjects  # noqa: E402
+import cube_pose_eval as cpe
 
 
 def main():

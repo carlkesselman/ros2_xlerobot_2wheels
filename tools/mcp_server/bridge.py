@@ -43,9 +43,9 @@ from rclpy.qos import QoSDurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, CompressedImage, JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
+from tf2_ros import Buffer, TransformException, TransformListener
 from xlerobot_skill_msgs.action import Detect
 from xlerobot_skill_msgs.srv import ExecutionControl, SubmitPlan, WaitForEvent
-from tf2_ros import Buffer, TransformException, TransformListener
 
 import position_store
 import spatial_memory_math
@@ -247,7 +247,7 @@ class XleRobotBridge(Node):
         iteration = 0
         while forever or iteration < count:
             iteration += 1
-            for name, entry in entries:
+            for _name, entry in entries:
                 request = joint_goal_request(entry["group"], entry["joints"], scaling)
                 self._run_move_group(request, entry["group"])
         return f"played {' -> '.join(names)} x{iteration}"
@@ -432,7 +432,7 @@ class XleRobotBridge(Node):
             "height": frame.shape[0],
             "camera": camera,
             "frame_id": frame_id,
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
+            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds"),
             "camera_pose_map": camera_pose_map,  # {x,y,z,qx,qy,qz,qw} in map frame, or None
             "robot_pose_map": self.get_robot_pose(),
         }

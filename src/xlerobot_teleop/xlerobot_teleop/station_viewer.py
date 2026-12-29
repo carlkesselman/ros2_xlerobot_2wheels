@@ -195,7 +195,7 @@ class StationViewer(Node):
         try:
             root = ET.fromstring(msg.data)
         except ET.ParseError as e:
-            self.get_logger().warn(f"robot_description does not parse: {e}")
+            self.get_logger().warning(f"robot_description does not parse: {e}")
             return
         limits = {}
         for joint in root.iter("joint"):
@@ -289,7 +289,7 @@ class StationViewer(Node):
         pygame.display.set_caption("XLeRobot station")
         sizes = pygame.display.get_desktop_sizes()
         if not 0 <= self.display < len(sizes):
-            self.get_logger().warn(f"display {self.display} doesn't exist, using 0")
+            self.get_logger().warning(f"display {self.display} doesn't exist, using 0")
             self.display = 0
         self.get_logger().info("displays: " + ", ".join(f"{i}: {w}x{h}" for i, (w, h) in enumerate(sizes))
                                + f"; using {self.display}{' (HUD layout)' if self.hud else ''}")
@@ -414,7 +414,7 @@ class StationViewer(Node):
                 cam.surface = pygame.image.load(io.BytesIO(data), "frame.jpg").convert()
                 cam.scaled = None
             except pygame.error as e:
-                self.get_logger().warn(f"{cam.name}: frame does not decode: {e}", throttle_duration_sec=5.0)
+                self.get_logger().warning(f"{cam.name}: frame does not decode: {e}", throttle_duration_sec=5.0)
             cam.drawn_seq = seq
         font = self._font(pygame, fonts, max(26 if self.hud else 18, rect.height // 14))
         if cam.surface is None:

@@ -18,6 +18,5 @@ setup(
     maintainer_email="tfoldi@xsi.hu",
     description="The robot's skills as ROS 2 actions (ADR-0006)",
     license="Apache-2.0",
-    tests_require=["pytest"],
     entry_points={"console_scripts": ["skill_server = xlerobot_skills.server:main"]},
 )

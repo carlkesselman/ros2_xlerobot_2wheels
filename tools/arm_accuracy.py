@@ -40,10 +40,11 @@ from sensor_msgs.msg import CameraInfo, Image
 from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
 from xlerobot_skill_msgs.action import MoveArm
+
 from xlerobot_skills.geometry import transform_to_matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cube_pose_eval as cpe  # noqa: E402
+import cube_pose_eval as cpe
 
 TIP = {"left": [0.0, -0.111, 0.0], "right": [0.0005, -0.1259, 0.0041]}     # as config/skills.yaml of xlerobot_skills
 
@@ -181,7 +182,7 @@ def main():
     def head_frame():
         """A fresh head frame. The Gemini driver's colour output sometimes stops after a subscriber leaves (frames
         still arrive from the camera); switching the colour stream off and on restarts it."""
-        for attempt in range(3):
+        for _ in range(3):
             img = fresh(node, head, time.monotonic(), timeout=3.0)
             if img is not None:
                 return img

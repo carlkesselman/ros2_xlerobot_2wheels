@@ -20,7 +20,7 @@ import cv2.aruco as aruco
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import side_cam  # noqa: E402
+import side_cam
 
 # The Gemini 2 colour camera at 1280x720 as /cameras/head/camera_info reports it (rational polynomial model). A ChArUco
 # lens calibration of this camera agreed with it (focal length 690.4 +- 3 px against 690.8).

@@ -10,8 +10,8 @@ whatever commands them. See ARCHITECTURE §4.4.
 """
 
 import rclpy
-from rclpy.node import Node
 from control_msgs.msg import DynamicJointState
+from rclpy.node import Node
 from std_msgs.msg import Bool
 
 WATCHDOG_TIMEOUT_S = 0.25  # tighter than upstream's 500ms host watchdog

@@ -20,9 +20,15 @@ from builtin_interfaces.msg import Duration as DurationMsg
 from control_msgs.action import FollowJointTrajectory
 from control_msgs.msg import DynamicJointState
 from geometry_msgs.msg import Point, PointStamped, Pose, PoseStamped, TwistStamped
-from shape_msgs.msg import SolidPrimitive
 from moveit_msgs.action import ExecuteTrajectory, MoveGroup
-from moveit_msgs.msg import AllowedCollisionEntry, CollisionObject, PlanningOptions, PlanningScene, PlanningSceneComponents, RobotState
+from moveit_msgs.msg import (
+    AllowedCollisionEntry,
+    CollisionObject,
+    PlanningOptions,
+    PlanningScene,
+    PlanningSceneComponents,
+    RobotState,
+)
 from moveit_msgs.srv import ApplyPlanningScene, GetPlanningScene, GetPositionFK, GetPositionIK, GetStateValidity
 from nav2_msgs.action import DriveOnHeading, NavigateToPose, Spin
 from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalResponse
@@ -33,6 +39,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, JointState
+from shape_msgs.msg import SolidPrimitive
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Empty, SetBool
 from tf2_ros import Buffer, TransformListener
@@ -311,8 +318,8 @@ class SkillServer(Node):
     def _lookup(self, target, source, timeout=1.0):
         try:
             return geo.transform_to_matrix(self.tf.lookup_transform(target, source, Time(), timeout=Duration(seconds=timeout)))
-        except Exception as e:                                  # noqa: BLE001
-            raise SkillError(R.FAILED, f"no transform {target} <- {source}: {e}")
+        except Exception as e:
+            raise SkillError(R.FAILED, f"no transform {target} <- {source}: {e}") from e
 
     def _point_in(self, frame, ps):
         """PointStamped or PoseStamped -> numpy point in `frame` (latest transform)."""
@@ -344,7 +351,8 @@ class SkillServer(Node):
             for attempt in range(2):
                 handle = self._send(self.move_group, MoveGroup.Goal(request=request, planning_options=PlanningOptions(plan_only=True)),
                                     "move_group (/move_action)")
-                res = self._wait(handle.get_result_async(), 30.0, goal_handle, on_stop=lambda unsafe: handle.cancel_goal_async())
+                res = self._wait(handle.get_result_async(), 30.0, goal_handle,
+                                 on_stop=lambda unsafe, handle=handle: handle.cancel_goal_async())
                 if res.result.error_code.val == 1 or attempt == 1:
                     break
                 contacts = self._start_state_contacts(group)

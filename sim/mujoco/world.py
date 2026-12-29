@@ -21,8 +21,9 @@ import os
 import subprocess
 import sys
 
-import mujoco
 import yaml
+
+import mujoco
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DESCRIPTION = os.path.join(REPO_ROOT, "src", "xlerobot_description")

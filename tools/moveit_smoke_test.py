@@ -15,6 +15,7 @@ the target. On the real robot run it with the arm held, like any other first mov
 """
 
 import argparse
+import random
 import sys
 import time
 
@@ -22,7 +23,6 @@ import rclpy
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import Constraints, JointConstraint, MotionPlanRequest, MoveItErrorCodes, PlanningOptions
 from moveit_msgs.srv import GetPositionFK, GetPositionIK, GetStateValidity
-import random
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from sensor_msgs.msg import JointState

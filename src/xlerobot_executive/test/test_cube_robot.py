@@ -13,7 +13,6 @@ import re
 import time
 
 import pytest
-
 import rclpy
 from rclpy.action import ActionClient
 from xlerobot_skill_msgs.action import Detect

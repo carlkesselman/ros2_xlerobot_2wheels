@@ -64,11 +64,11 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
+import numpy as np
 import rclpy
 import rerun as rr
 import rerun.blueprint as rrb
 from geometry_msgs.msg import PoseStamped, TwistStamped
-import numpy as np
 from nav2_msgs.msg import ParticleCloud
 from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from rcl_interfaces.msg import Log
@@ -538,7 +538,7 @@ class RerunBridge(Node):
                 lag = sorted(lags)[15]
                 restamp = self.video_restamp[path] = lag > 0.25
                 if restamp:
-                    self.get_logger().warn(
+                    self.get_logger().warning(
                         f"{path}: stamps run {lag * 1000:.0f} ms behind arrival (usb_cam's "
                         f"start-time offset?), placing its video at arrival time")
         if restamp:
@@ -713,7 +713,7 @@ class RerunBridge(Node):
         self.set_time(msg.header)
         if time.monotonic() - self.policy_seen < POLICY_IDLE:
             self.buffer_policy_actual(msg)
-        for name, position, velocity in zip(msg.name, msg.position, msg.velocity):
+        for name, velocity in zip(msg.name, msg.velocity):
             if name in ("left_wheel_joint", "right_wheel_joint"):
                 rr.log(f"wheels/{name}/velocity", rr.Scalars(velocity))
         # the 16 movable joints each need their own Transform3D log call (one rr.log() per

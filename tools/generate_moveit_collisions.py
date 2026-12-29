@@ -57,7 +57,7 @@ def main():
     rest, folded = arms["rest_pose"], arms["folded_pose"]
 
     robot = load_urdf()
-    with_collision = sorted(l.get("name") for l in robot.findall("link") if l.find("collision") is not None)
+    with_collision = sorted(link.get("name") for link in robot.findall("link") if link.find("collision") is not None)
     adjacent = set()
     limits = {}
     for j in robot.findall("joint"):

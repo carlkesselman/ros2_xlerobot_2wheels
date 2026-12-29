@@ -14,9 +14,9 @@ import argparse
 import os
 import sys
 
-import cv2  # noqa: E402
-import cv2.aruco as aruco  # noqa: E402
-import numpy as np  # noqa: E402
+import cv2
+import cv2.aruco as aruco
+import numpy as np
 
 DPI = 300
 PAPER_MM = {"a4": (297, 210), "letter": (279.4, 215.9)}   # landscape, width x height
@@ -32,7 +32,10 @@ def main():
     ap.add_argument("--marker-length", type=float, default=0.022)
     ap.add_argument("--dict", default="DICT_4X4_250")
     a = ap.parse_args()
-    px = lambda m: int(round(m / 0.0254 * DPI))
+
+    def px(m):
+        return int(round(m / 0.0254 * DPI))
+
     board = aruco.CharucoBoard_create(a.squares_x, a.squares_y, a.square_length, a.marker_length,
                                       aruco.getPredefinedDictionary(getattr(aruco, a.dict)))
     w, h = px(a.squares_x * a.square_length), px(a.squares_y * a.square_length)

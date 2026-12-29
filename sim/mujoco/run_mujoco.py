@@ -33,7 +33,6 @@ import sys
 import threading
 import time
 
-import mujoco
 import numpy as np
 import rclpy
 from nav_msgs.msg import Odometry
@@ -44,8 +43,10 @@ from std_msgs.msg import Bool
 from vision_msgs.msg import Detection3D, ObjectHypothesisWithPose
 from xlerobot_object_perception.srv import DetectObjects
 
+import mujoco
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import world  # noqa: E402
+import world
 
 JOINT_STATE_PERIOD = 0.005     # s, twice controller_manager's 100 Hz
 SCAN_PERIOD = 0.1              # s, the LD19 at 10 Hz
@@ -93,7 +94,7 @@ class MujocoTwin(Node):
 
     def _set(self, msg, values, what):
         if len(values) != len(msg.name):
-            self.get_logger().warn(f"{what} command: {len(msg.name)} names, {len(values)} values, ignored",
+            self.get_logger().warning(f"{what} command: {len(msg.name)} names, {len(values)} values, ignored",
                                    throttle_duration_sec=5.0)
             return
         with self.lock:
@@ -262,7 +263,7 @@ def main():
             if ahead > 0:
                 time.sleep(ahead)
             elif ahead < -0.5 and time.monotonic() - behind_warned > 10:
-                node.get_logger().warn(f"twin is {-ahead:.2f} s behind real time")
+                node.get_logger().warning(f"twin is {-ahead:.2f} s behind real time")
                 behind_warned = time.monotonic()
     except KeyboardInterrupt:
         pass

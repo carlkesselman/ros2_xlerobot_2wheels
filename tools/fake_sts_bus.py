@@ -14,7 +14,12 @@ to check that nothing jumps at activation, e-stop release or a bad trajectory.
 Moving a servo by hand while torque is off: write lines "<servo id> <steps>" to a file called
 nudge.txt next to the log, it is applied and removed.
 """
-import os, pty, sys, threading, time, tty
+import os
+import pty
+import sys
+import threading
+import time
+import tty
 
 LOG = open(sys.argv[1], "w", buffering=1)
 T0 = time.time()
@@ -71,7 +76,8 @@ class Bus:
         self.name = name
         self.servos = {i: Servo(i, p) for i, p in REST[name].items()}
         self.master, slave = pty.openpty()
-        tty.setraw(self.master); tty.setraw(slave)
+        tty.setraw(self.master)
+        tty.setraw(slave)
         self.path = os.ttyname(slave)
         os.close(slave)   # the node stays while the master is open, and no process holds the slave
         threading.Thread(target=self.serve, daemon=True).start()
@@ -94,10 +100,12 @@ class Bus:
             try:
                 buf += os.read(self.master, 512)
             except OSError:      # nobody has the slave open yet
-                time.sleep(0.01); continue
+                time.sleep(0.01)
+                continue
             while len(buf) >= 4:
                 if buf[:2] != b"\xff\xff":
-                    buf = buf[1:]; continue
+                    buf = buf[1:]
+                    continue
                 n = buf[3]
                 if len(buf) < 4 + n:
                     break

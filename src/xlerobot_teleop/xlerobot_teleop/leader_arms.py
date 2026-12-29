@@ -132,7 +132,7 @@ class LeaderBus:
             data = self._reply(motor_id)
             if data is not None and len(data) >= size:
                 return int.from_bytes(data[:size], "little")
-        raise IOError(f"servo {motor_id} did not answer")
+        raise OSError(f"servo {motor_id} did not answer")
 
     def positions(self, ids):
         """Sync read of Present_Position. Returns {id: step}, missing ids left out."""
@@ -229,7 +229,7 @@ class LeaderArms(Node):
                     f"{side} {j:13s} leader {lcal[0]:4d}..{lcal[1]:4d}  follower {fc['range_min']:4d}..{fc['range_max']:4d}"
                     f"  zero {jd['zero_step'][side]}")
                 if span < 400:
-                    self.get_logger().warn(
+                    self.get_logger().warning(
                         f"{side} leader {j} range is only {span} steps: recalibrate it, the follower "
                         "will swing its whole range for a tiny leader motion")
             arm["arm_pub"] = self.create_publisher(JointTrajectory, f"/{side}_arm_controller/joint_trajectory", 10)
@@ -293,7 +293,7 @@ class LeaderArms(Node):
             except Exception as e:  # noqa: BLE001 - rclpy's RMWError
                 # 2026-12-28 one sample Fast CDR couldn't read (around a bringup restart) killed this node mid-teleop.
                 # Skip it: temps_at is not refreshed, so a run of them ages the temps out as with bringup down.
-                self.get_logger().warn(f"skipping an unreadable /dynamic_joint_states sample: {e}",
+                self.get_logger().warning(f"skipping an unreadable /dynamic_joint_states sample: {e}",
                                        throttle_duration_sec=5.0)
                 data = None
         if data is not None:
@@ -389,7 +389,7 @@ class LeaderArms(Node):
                 name = max(hot, key=self.temps.get)
                 why = (f"not engaging: {self.short(name)} is at {self.temps[name]:.0f} C, "
                        f"let it cool below {self.temp_resume:.0f} C")
-                self.get_logger().warn(why)
+                self.get_logger().warning(why)
                 return False, why
             self.guard_pub.publish(String(data="reset"))
             self.start_pose = {n: self.follower_state[n] for n in names}
@@ -420,7 +420,7 @@ class LeaderArms(Node):
             if len(pos) < len(ALL_JOINTS):
                 arm["failures"] += 1
                 if arm["failures"] in (3, 30):
-                    self.get_logger().warn(f"{side} leader: {arm['failures']} incomplete reads, not streaming")
+                    self.get_logger().warning(f"{side} leader: {arm['failures']} incomplete reads, not streaming")
                 continue
             arm["failures"] = 0
             if self.stalled(side, arm, blend):

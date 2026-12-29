@@ -61,3 +61,23 @@ conflicts = [
     [{ group = "models" }, { group = "lerobot" }],
 ]
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
+
+# Style check for all the Python here: `uvx ruff check` from the repo root.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["tools", "tools/mcp_server", "tools/perception", "sim", "sim/mujoco", "src/*"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "BLE", "UP", "RUF100"]
+ignore = [
+    "E501",    # long lines: mostly trailing comments and log strings
+    "B905",    # zip() without strict=
+    "UP031",   # % formatting is fine
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/mcp_server/bridge.py" = ["E402"]    # tools/ goes on sys.path first
+
+[tool.ruff.lint.isort]
+known-third-party = ["launch", "launch_ros"]    # the src/*/launch folders are not the package

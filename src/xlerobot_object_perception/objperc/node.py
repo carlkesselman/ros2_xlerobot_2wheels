@@ -19,11 +19,11 @@ from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import Buffer, TransformListener
 from vision_msgs.msg import Detection3D, Detection3DArray, ObjectHypothesisWithPose
+from xlerobot_object_perception.srv import DetectObjects, LocateInWrist
 
 from objperc import wrist_fit
 from objperc.cube_fit import fit_cube
 from objperc.pipeline import ENGINES, PROMPTS, TrtEvitSam, TrtOwlv2
-from xlerobot_object_perception.srv import DetectObjects, LocateInWrist
 
 DEFAULT_SIZE_MM = 28.0
 MERGE_RADIUS_MM = 15.0
@@ -142,7 +142,7 @@ class ObjectPerception(Node):
                                               timeout=Duration(seconds=0.3))
         except Exception as e:                              # noqa: BLE001
             codes.append("STALE_TF")
-            self.get_logger().warn(f"no transform {self.target} <- {frame_id}: {e}")
+            self.get_logger().warning(f"no transform {self.target} <- {frame_id}: {e}")
             return []
         T_base_cam = _mat(tf)
         t0 = time.time()

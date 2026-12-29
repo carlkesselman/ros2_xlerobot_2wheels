@@ -16,11 +16,11 @@ import sys
 import time
 
 import rclpy
+import yaml
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
 from std_srvs.srv import SetBool
-import yaml
 
 import position_store
 

@@ -110,7 +110,6 @@ diff_drive_controller:
     # inside the ODESC's own 0.5 s watchdog, so the controller zeroes the wheels
     # before the board has to
     cmd_vel_timeout: 0.25
-    use_stamped_vel: true
 
 # ---- arm controllers ----
 # No per-joint trajectory/goal tolerance here on purpose. ros2_control's JointTrajectoryController
@@ -143,7 +142,6 @@ left_arm_controller:
     # (2026-11-14, splitlag.py). With this it is 30-35 ms, and leader to follower went from
     # 285-405 ms to 150-240 ms. Catch: after a stall or a push, the next trajectory starts from a
     # command the arm never reached; the driver's position_rate_limit bounds how fast it then moves.
-    open_loop_control: false
     interpolate_from_desired_state: true
     state_publish_rate: 50.0
     action_monitor_rate: 20.0
@@ -166,7 +164,6 @@ right_arm_controller:
     # (2026-11-14, splitlag.py). With this it is 30-35 ms, and leader to follower went from
     # 285-405 ms to 150-240 ms. Catch: after a stall or a push, the next trajectory starts from a
     # command the arm never reached; the driver's position_rate_limit bounds how fast it then moves.
-    open_loop_control: false
     interpolate_from_desired_state: true
     state_publish_rate: 50.0
     action_monitor_rate: 20.0
@@ -189,7 +186,6 @@ left_gripper_controller:
     # (2026-11-14, splitlag.py). With this it is 30-35 ms, and leader to follower went from
     # 285-405 ms to 150-240 ms. Catch: after a stall or a push, the next trajectory starts from a
     # command the arm never reached; the driver's position_rate_limit bounds how fast it then moves.
-    open_loop_control: false
     interpolate_from_desired_state: true
     state_publish_rate: 50.0
     action_monitor_rate: 20.0
@@ -212,7 +208,6 @@ right_gripper_controller:
     # (2026-11-14, splitlag.py). With this it is 30-35 ms, and leader to follower went from
     # 285-405 ms to 150-240 ms. Catch: after a stall or a push, the next trajectory starts from a
     # command the arm never reached; the driver's position_rate_limit bounds how fast it then moves.
-    open_loop_control: false
     interpolate_from_desired_state: true
     state_publish_rate: 50.0
     action_monitor_rate: 20.0
@@ -225,7 +220,6 @@ head_controller:
     command_interfaces: [position]
     state_interfaces: [position, velocity]
     allow_partial_joints_goal: false
-    open_loop_control: false
     # The d-pad (head_teleop) streams a trajectory every tick, as the leader arms do, so the same
     # reason as the arm controllers above applies.
     interpolate_from_desired_state: true

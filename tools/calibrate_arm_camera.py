@@ -23,30 +23,27 @@ and bus2 the wheels, so the base can roll) and restored at the end, also on Ctrl
 Board defaults match tools/calibrate_camera_charuco.py (11x8, 15 mm squares, 11 mm markers,
 DICT_4X4_250). The wrist camera sees 11 mm markers only within about 20 cm.
 """
-import os
-import sys
-
-import cv2
-
 import argparse
 import atexit
 import json
 import math
-import select
+import os
 import pathlib
+import select
 import signal
+import sys
 import termios
 import threading
 import time
 import tty
 import xml.etree.ElementTree as ET
 
+import cv2
 import cv2.aruco as aruco
 import numpy as np
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
-from rclpy.qos import (DurabilityPolicy, QoSProfile, ReliabilityPolicy,
-                       qos_profile_sensor_data)
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs.msg import CameraInfo, CompressedImage, JointState
@@ -54,7 +51,7 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformListener
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import motion_recorder  # noqa: E402  (torque cut/restore helper)
+import motion_recorder
 
 ARM_BUS = {"left": "xlerobot_bus1", "right": "xlerobot_bus2"}   # bus1 also has the head, bus2 the wheels
 JOINTS = ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll"]
@@ -432,7 +429,7 @@ def fit(cap, a, samples, board, T_bb):
           f"translation {(sol.x[8:11] * 1000).round(1)} mm +/- {(sd[8:11] * 1000).round(1)}")
     per = []
     s0 = 0
-    for s, o in zip(samples, obj):
+    for o in obj:
         n = len(o) * 2
         per.append(math.sqrt(np.mean(r[s0:s0 + n] ** 2) * 2))
         s0 += n

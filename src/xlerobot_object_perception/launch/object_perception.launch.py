@@ -2,13 +2,13 @@
 tools/setup_venv.sh), which has cuda-python next to ROS's and JetPack's Python packages (docs/tools.md#python-environment)."""
 import os
 
-# The repo's .venv, found through the source tree: colcon's --symlink-install leaves this file a symlink into src/.
-_REPO_VENV = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", ".venv")
-
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess
 from launch.substitutions import LaunchConfiguration
+
+# The repo's .venv, found through the source tree: colcon's --symlink-install leaves this file a symlink into src/.
+_REPO_VENV = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", ".venv")
 
 
 def generate_launch_description():

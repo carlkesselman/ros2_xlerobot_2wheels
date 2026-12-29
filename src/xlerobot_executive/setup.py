@@ -18,6 +18,5 @@ setup(
     maintainer_email="tfoldi@xsi.hu",
     description="Plan executive (ADR-0006)",
     license="Apache-2.0",
-    tests_require=["pytest"],
     entry_points={"console_scripts": ["executive = xlerobot_executive.node:main"]},
 )

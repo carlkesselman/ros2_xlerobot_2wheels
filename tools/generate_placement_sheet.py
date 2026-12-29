@@ -15,9 +15,9 @@ import json
 import math
 import os
 
-import cv2  # noqa: E402
-import cv2.aruco as aruco  # noqa: E402
-import numpy as np  # noqa: E402
+import cv2
+import cv2.aruco as aruco
+import numpy as np
 
 DPI = 300
 PX_PER_MM = DPI / 25.4
@@ -65,7 +65,10 @@ def main():
     w_mm, h_mm = SIZE_MM
     W, H = int(round(w_mm * PX_PER_MM)), int(round(h_mm * PX_PER_MM))
     img = np.full((H, W), 255, np.uint8)
-    to_px = lambda x, y: (int(round(W / 2 + x * PX_PER_MM)), int(round(H / 2 - y * PX_PER_MM)))
+
+    def to_px(x, y):
+        return int(round(W / 2 + x * PX_PER_MM)), int(round(H / 2 - y * PX_PER_MM))
+
     dic = aruco.getPredefinedDictionary(aruco.DICT_4X4_50)
     side = int(round(MARKER_MM * PX_PER_MM))
     markers = []

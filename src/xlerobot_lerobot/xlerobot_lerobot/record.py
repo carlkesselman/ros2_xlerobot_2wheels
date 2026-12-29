@@ -121,7 +121,6 @@ class Recorder:
     def open_dataset(self):
         from lerobot.configs.video import RGBEncoderConfig
         from lerobot.datasets.lerobot_dataset import LeRobotDataset
-
         from lerobot.utils.constants import HF_LEROBOT_HOME
         a, features = self.args, self.layout.dataset_features()
         threads = 4 * len(self.layout.cameras)

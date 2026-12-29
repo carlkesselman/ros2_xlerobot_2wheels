@@ -91,7 +91,7 @@ class HeadTeleop(Node):
         try:
             root = ET.fromstring(msg.data)
         except ET.ParseError as e:
-            self.get_logger().warn(f"robot_description does not parse: {e}")
+            self.get_logger().warning(f"robot_description does not parse: {e}")
             return
         for joint in root.iter("joint"):
             limit = joint.find("limit")
@@ -99,7 +99,7 @@ class HeadTeleop(Node):
                 self.limits[joint.get("name")] = (float(limit.get("lower")), float(limit.get("upper")))
         missing = [j for j in self.joints if j not in self.limits]
         if missing:
-            self.get_logger().warn(f"no limits for {missing} in robot_description (bringup with_head:=true?)")
+            self.get_logger().warning(f"no limits for {missing} in robot_description (bringup with_head:=true?)")
         else:
             self.get_logger().info("head limits: " + ", ".join(
                 f"{j} {lo:+.2f}..{hi:+.2f}" for j, (lo, hi) in self.limits.items()))
@@ -129,7 +129,7 @@ class HeadTeleop(Node):
             return
         if self.target is None:
             if not all(j in self.measured for j in self.joints):
-                self.get_logger().warn("no head joint states yet (bringup with_head:=true?)",
+                self.get_logger().warning("no head joint states yet (bringup with_head:=true?)",
                                        throttle_duration_sec=5.0)
                 return
             self.target = [self.measured[j] for j in self.joints]

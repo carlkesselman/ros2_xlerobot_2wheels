@@ -22,10 +22,10 @@ import termios
 import time
 import tty
 
-import cv2  # noqa: E402
-import cv2.aruco as aruco  # noqa: E402
-import numpy as np  # noqa: E402
-import yaml  # noqa: E402
+import cv2
+import cv2.aruco as aruco
+import numpy as np
+import yaml
 
 CALIB = pathlib.Path.home() / ".ros" / "side_cam.yaml"          # --name NAME writes ~/.ros/NAME.yaml instead
 # The two ChArUco boards in use (DICT_4X4_250): the 7x5 printed for the arm calibration (square measured on the

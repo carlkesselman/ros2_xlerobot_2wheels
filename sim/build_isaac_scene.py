@@ -371,7 +371,7 @@ def main():
             simulation_app.update()
             app_utils.play()
             print(f"Play pressed, stepping {args.test_frames} frames to verify the graph evaluates...")
-            for i in range(args.test_frames):
+            for _ in range(args.test_frames):
                 simulation_app.update()
             app_utils.stop()
             print("Stepped without a hard crash. Does not mean the topics look right on the ROS side,"

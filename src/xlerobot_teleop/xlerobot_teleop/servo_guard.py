@@ -127,7 +127,7 @@ class ServoGuard(Node):
         try:
             root = ET.fromstring(msg.data)
         except ET.ParseError as e:
-            self.get_logger().warn(f"robot_description does not parse: {e}")
+            self.get_logger().warning(f"robot_description does not parse: {e}")
             return
         for joint in root.iter("joint"):
             limit = joint.find("limit")
@@ -144,7 +144,7 @@ class ServoGuard(Node):
         if msg.data.strip() == "reset":
             self.reset()
         else:
-            self.get_logger().warn(f"unknown command {msg.data!r} (reset)")
+            self.get_logger().warning(f"unknown command {msg.data!r} (reset)")
 
     def decode_raw(self, data, msg_type, what):
         """A sample deserialized, or None for one that won't: skip it rather than die. On 2026-12-28 leader_arms
@@ -153,7 +153,7 @@ class ServoGuard(Node):
         try:
             return deserialize_message(data, msg_type)
         except Exception as e:  # noqa: BLE001 - rclpy raises RMWError, not exported for catching by name
-            self.get_logger().warn(f"skipping an unreadable {what} sample ({len(data)} bytes): {e}",
+            self.get_logger().warning(f"skipping an unreadable {what} sample ({len(data)} bytes): {e}",
                                    throttle_duration_sec=5.0)
             return None
 
@@ -307,7 +307,7 @@ class ServoGuard(Node):
         hot = {j: t for j, t in self.temps.items() if t >= self.temp_resume}
         if hot:
             j = max(hot, key=hot.get)
-            self.get_logger().warn(f"reset refused: {short(j)} is at {hot[j]:.0f} C, let it cool below "
+            self.get_logger().warning(f"reset refused: {short(j)} is at {hot[j]:.0f} C, let it cool below "
                                    f"{self.temp_resume:.0f} C")
             return
         if not self.held and not self.cut:
@@ -335,7 +335,7 @@ class ServoGuard(Node):
             # that has reached the hardware, so it doesn't jump back to where it was.
             for c in self.controllers_on(cut):
                 if c in via_hold and not self.send_hold(c, self.positions):
-                    self.get_logger().warn(f"{c}: no measured position for all its joints")
+                    self.get_logger().warning(f"{c}: no measured position for all its joints")
             self.after(0.4, release)
         elif held:
             swap_back()

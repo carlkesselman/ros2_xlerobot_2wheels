@@ -199,7 +199,7 @@ class RosRobot(Node):
             if img.size != (w, h):
                 if cam not in self.resized:
                     self.resized.add(cam)
-                    self.get_logger().warn(f"{cam} frames are {img.size[0]}x{img.size[1]}, resizing to {w}x{h}")
+                    self.get_logger().warning(f"{cam} frames are {img.size[0]}x{img.size[1]}, resizing to {w}x{h}")
                 img = img.resize((w, h), Image.BILINEAR)
             obs[self.layout.image_key(cam)] = np.array(img)   # writable: torch.from_numpy warns otherwise
         return obs, problems

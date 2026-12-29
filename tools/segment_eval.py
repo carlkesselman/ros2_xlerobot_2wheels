@@ -22,7 +22,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cube_pose_eval as cpe  # noqa: E402
+import cube_pose_eval as cpe
 
 OWL = "google/owlv2-base-patch16-ensemble"
 SAM = "facebook/sam2.1-hiera-small"
@@ -175,8 +175,8 @@ class UltraSam(Segmenter):
 class EfficientVitSam(Segmenter):
     def __init__(self, name):
         sys.path.insert(0, os.path.expanduser("~/.cache/xlerobot/efficientvit"))
-        from efficientvit.sam_model_zoo import create_efficientvit_sam_model
         from efficientvit.models.efficientvit.sam import EfficientViTSamPredictor
+        from efficientvit.sam_model_zoo import create_efficientvit_sam_model
         m = create_efficientvit_sam_model(name, True, os.path.expanduser(f"~/.cache/xlerobot/{name.replace('-', '_')}.pt")).cuda().eval()
         self.pred = EfficientViTSamPredictor(m)
 

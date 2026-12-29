@@ -24,18 +24,20 @@ import os
 import sys
 import time
 
-import cv2  # noqa: E402
-import cv2.aruco as aruco  # noqa: E402
-import numpy as np  # noqa: E402
-from scipy.optimize import minimize  # noqa: E402
+import cv2
+import cv2.aruco as aruco
+import numpy as np
+from scipy.optimize import minimize
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "xlerobot_object_perception"))
-from objperc.cube_fit import cube_corners as _cube_corners, fit_cube as _fit_cube, project  # noqa: E402
+from objperc.cube_fit import cube_corners as _cube_corners
+from objperc.cube_fit import fit_cube as _fit_cube
+from objperc.cube_fit import project
 
 try:                                    # the ROS side is only needed to record; scoring saved frames works without it
-    import rclpy  # noqa: E402
-    from rclpy.qos import qos_profile_sensor_data  # noqa: E402
-    from sensor_msgs.msg import CameraInfo, Image  # noqa: E402
+    import rclpy
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import CameraInfo, Image
 except ImportError:
     rclpy = None
 

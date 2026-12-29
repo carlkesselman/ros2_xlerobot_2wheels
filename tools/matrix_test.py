@@ -12,7 +12,7 @@ import sys
 import time
 
 sys.path.insert(0, "/home/tfoldi/Developer/ros2_xlerobot_2wheels/tools")
-from calibrate_arm import Bus  # noqa: E402
+from calibrate_arm import Bus
 
 ACCELERATION = (41, 1)
 GOAL_POSITION = (42, 2)

@@ -19,8 +19,12 @@ import rclpy
 from geometry_msgs.msg import Point, Pose, Vector3
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import (
-    BoundingVolume, Constraints, MotionPlanRequest, MoveItErrorCodes,
-    PlanningOptions, PositionConstraint,
+    BoundingVolume,
+    Constraints,
+    MotionPlanRequest,
+    MoveItErrorCodes,
+    PlanningOptions,
+    PositionConstraint,
 )
 from rclpy.action import ActionClient
 from rclpy.node import Node
@@ -28,7 +32,6 @@ from sensor_msgs.msg import JointState
 from shape_msgs.msg import SolidPrimitive
 
 import position_store
-
 from goto_position import MoveError
 
 # How close the constraint region requires the tip link to land - a point, not a volume, but

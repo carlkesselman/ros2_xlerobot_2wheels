@@ -7,7 +7,7 @@ import sys
 import time
 
 sys.path.insert(0, "/home/tfoldi/Developer/ros2_xlerobot_2wheels/tools")
-from calibrate_arm import Bus  # noqa: E402
+from calibrate_arm import Bus
 
 INST_SYNC_WRITE = 0x83
 ADDR_ACC = 41

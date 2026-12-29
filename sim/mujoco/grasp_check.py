@@ -14,11 +14,12 @@ import os
 import sys
 import time
 
-import mujoco
 import numpy as np
 
+import mujoco
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import world  # noqa: E402
+import world
 
 ARM = "left_arm"
 POSE = {"shoulder_pan": 0.0, "shoulder_lift": 1.2, "elbow_flex": -1.2, "wrist_flex": 1.0, "wrist_roll": 0.0}

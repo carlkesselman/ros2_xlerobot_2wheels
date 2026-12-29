@@ -153,7 +153,7 @@ def sample_arm(u, prefix, T0, n=(49, 41, 41, 31), seed=0):
     rng = np.random.default_rng(seed)
     step = np.array([(hi - lo) / (k - 1) for (lo, hi), k in zip(lims, n)])
     Q = Q + rng.uniform(-0.5, 0.5, Q.shape) * step  # jitter off the lattice
-    Q = np.clip(Q, [l[0] for l in lims], [l[1] for l in lims])
+    Q = np.clip(Q, [lim[0] for lim in lims], [lim[1] for lim in lims])
     Q = np.hstack([Q, np.zeros((len(Q), 1))])
     out_g, out_d = [], []
     for k in range(0, len(Q), 200_000):
@@ -278,7 +278,8 @@ def main():
             rng = np.linalg.norm(v, axis=1)
             dep = np.degrees(np.arctan2(-v[:, 2], np.hypot(v[:, 0], v[:, 1])))
             r['cam'] = dict(range_min=round(rng.min(), 3), range_max=round(rng.max(), 3), depression_min=round(dep.min(), 1), depression_max=round(dep.max(), 1))
-        r['pan_axis'] = (round(px, 4), round(py, 4)); r['mount_z'] = z
+        r['pan_axis'] = (round(px, 4), round(py, 4))
+        r['mount_z'] = z
         r['_maps'] = maps
         results.append(r)
         print(L['label'], {k: v for k, v in r.items() if k not in ('_maps', 'layout')}, flush=True)

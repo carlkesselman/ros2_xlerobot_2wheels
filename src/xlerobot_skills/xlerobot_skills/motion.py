@@ -3,8 +3,14 @@ import os
 
 import yaml
 from geometry_msgs.msg import Point, Pose, Vector3
-from moveit_msgs.msg import (BoundingVolume, Constraints, JointConstraint, MotionPlanRequest, MoveItErrorCodes,
-                             PositionConstraint)
+from moveit_msgs.msg import (
+    BoundingVolume,
+    Constraints,
+    JointConstraint,
+    MotionPlanRequest,
+    MoveItErrorCodes,
+    PositionConstraint,
+)
 from shape_msgs.msg import SolidPrimitive
 from xlerobot_skill_msgs.msg import SkillResult
 

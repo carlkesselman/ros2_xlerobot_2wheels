@@ -18,7 +18,7 @@ _write_lock = threading.Lock()
 
 def record(tool, args, reason, ok, duration_s, result=None, error=None):
     entry = {
-        "time": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds"),
+        "time": datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds"),
         "tool": tool,
         "args": args,
         "reason": reason or "(no reason given)",

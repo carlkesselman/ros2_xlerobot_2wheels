@@ -24,14 +24,13 @@ if os.environ.get("XLEROBOT_SKIP_MOCK"):
 os.environ["ROS_DOMAIN_ID"] = str(random.randint(150, 220))
 os.environ["ROS_AUTOMATIC_DISCOVERY_RANGE"] = "LOCALHOST"
 
-import rclpy  # noqa: E402
-from rclpy.parameter import Parameter  # noqa: E402
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy  # noqa: E402
-from rcl_interfaces.srv import SetParameters  # noqa: E402
-from std_msgs.msg import String  # noqa: E402
-from xlerobot_skill_msgs.srv import ExecutionControl, SubmitPlan, WaitForEvent  # noqa: E402
-
-from ament_index_python.packages import get_package_prefix  # noqa: E402
+import rclpy
+from ament_index_python.packages import get_package_prefix
+from rcl_interfaces.srv import SetParameters
+from rclpy.parameter import Parameter
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
+from xlerobot_skill_msgs.srv import ExecutionControl, SubmitPlan, WaitForEvent
 
 FAKE = os.path.join(get_package_prefix("xlerobot_skills"), "..", "..", "src", "xlerobot_skills", "test", "fake_perception.py")
 if not os.path.exists(FAKE):
