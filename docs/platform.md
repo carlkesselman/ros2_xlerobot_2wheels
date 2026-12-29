@@ -40,8 +40,15 @@ colcon build --symlink-install --packages-select <packages with C++ changes or n
 elroy is built with `--symlink-install`, so changed Python, launch and config files take effect at the next launch
 without a build. A package with C++ changes, or with files added to its install, needs the build. Don't edit on elroy;
 `git status` there should stay clean. The vcs-imported dependencies in `src/` (`xlerobot.repos`) are not tracked here.
-elroy's `sts_hardware_interface` carries the local `servo_acceleration` patch (copy in
-`tools/sts_servo_acceleration.patch`), so re-importing it needs the patch reapplied.
+elroy's `sts_hardware_interface` carries two local patches, applied in this order, so re-importing it needs both
+reapplied: `servo_acceleration` (`tools/sts_servo_acceleration.patch`) and bus reconnect
+(`tools/sts_bus_reconnect.patch`). The second rides out a servo bus adapter dropping off USB: on 2026-12-28 a hub
+reset took elroy's adapters away for about 3 s, the reopen failed, and the emergency stop then aborted
+`ros2_control_node` inside `SCSerial::readSCS` (`FD_SET` on the closed port). Now the bus is marked lost, the last
+state is held, the reopen is retried every `bus_reconnect_interval_ms` (500) for up to `bus_reconnect_timeout_s`
+(30 s), and once it is back the position targets blend from where the joints are over `reconnect_blend_s` (2 s), so
+the arms don't chase a leader pose that moved meanwhile. Wheels in velocity mode keep their last speed while the bus
+is away; nothing on the robot side can stop them without the bus.
 
 ## 2. Operator station (rosie)
 

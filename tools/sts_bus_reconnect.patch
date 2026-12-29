@@ -1,0 +1,376 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ba9d3a6..ef7a5b8 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -174,6 +174,11 @@ if(BUILD_TESTING)
+     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+   )
+ 
++  # C++ unit tests: the serial layer when its adapter goes away (pty, no hardware)
++  ament_add_gtest(test_scserial_unplug test/test_scserial_unplug.cpp)
++  target_link_libraries(test_scserial_unplug ${SCSERVO_LIBRARY})
++  target_include_directories(test_scserial_unplug PRIVATE ${SCSERVO_INCLUDE_DIR})
++
+   # C++ unit tests: hardware interface lifecycle and mock behavior (needs rclcpp)
+   ament_add_gtest(test_hardware_interface
+     test/test_hardware_interface.cpp
+diff --git a/include/SCServo_STS/include/scservo/SCSerial.h b/include/SCServo_STS/include/scservo/SCSerial.h
+index a0f9cc0..3ba0111 100644
+--- a/include/SCServo_STS/include/scservo/SCSerial.h
++++ b/include/SCServo_STS/include/scservo/SCSerial.h
+@@ -71,6 +71,7 @@ class SCSerial : public SCS
+ 	virtual int setBaudRate(int baudRate);
+ 	virtual bool begin(int baudRate, const char* serialPort);
+ 	virtual void end() noexcept;
++	bool isOpen() const noexcept { return fd != -1; }
+ 
+   protected:
+ 	int fd;                // serial port handle
+diff --git a/include/SCServo_STS/src/SCSerial.cpp b/include/SCServo_STS/src/SCSerial.cpp
+index 6f3abd7..fb34fc9 100644
+--- a/include/SCServo_STS/src/SCSerial.cpp
++++ b/include/SCServo_STS/src/SCSerial.cpp
+@@ -22,6 +22,7 @@
+  * @see SCSerial.h for class interface documentation
+  */
+ 
++#include <errno.h>
+ #include "SCSerial.h"
+ 
+ #ifdef __APPLE__
+@@ -190,6 +191,13 @@ int SCSerial::readSCS(unsigned char* nDat, int nLen)
+ 	fd_set fs_read;
+ 	int rvLen = 0;
+ 
++	// A closed port (fd -1, e.g. after end() and a failed begin() while the USB adapter is
++	// re-enumerating) must not reach FD_SET: FD_SET(-1) is out of bounds and glibc's
++	// _FORTIFY_SOURCE aborts the whole process ("buffer overflow detected").
++	if (fd < 0 || nLen <= 0) {
++		return 0;
++	}
++
+ 	// Use select() to implement multi-channel serial communication
+ 	while (1) {
+ 		// Reinitialize timeout for each select() call
+@@ -202,8 +210,20 @@ int SCSerial::readSCS(unsigned char* nDat, int nLen)
+ 		FD_SET(fd, &fs_read);
+ 
+ 		fs_sel = select(fd + 1, &fs_read, NULL, NULL, &time);
++		if (fs_sel < 0) {
++			if (errno == EINTR) {
++				continue;
++			}
++			return rvLen;
++		}
+ 		if (fs_sel) {
+-			rvLen += read(fd, nDat + rvLen, nLen - rvLen);
++			// An unplugged adapter reads as ready with read() returning -1 (EIO) or 0 (hangup):
++			// stop there, never add a negative count to rvLen or spin on 0.
++			ssize_t n = read(fd, nDat + rvLen, nLen - rvLen);
++			if (n <= 0) {
++				return rvLen;
++			}
++			rvLen += static_cast<int>(n);
+ 			// printf("nLen = %d rvLen = %d\n", nLen, rvLen);
+ 			if (rvLen < nLen) {
+ 				continue;
+diff --git a/include/sts_hardware_interface/sts_hardware_interface.hpp b/include/sts_hardware_interface/sts_hardware_interface.hpp
+index ca7433e..93e3bf7 100644
+--- a/include/sts_hardware_interface/sts_hardware_interface.hpp
++++ b/include/sts_hardware_interface/sts_hardware_interface.hpp
+@@ -376,6 +376,30 @@ private:
+   int recovery_ping_retry_attempts_ = 5;
+   int recovery_ping_retry_delay_ms_ = 20;
+ 
++  // ===== BUS LOST (adapter unplugged / USB re-enumerating) =====
++  // When recovery fails the bus is marked lost instead of failing read(): read() and write()
++  // skip the bus, keep the last known state, and retry the recovery every
++  // bus_reconnect_interval_ms_. Only after bus_reconnect_timeout_s_ without the bus does
++  // read() return ERROR. A USB hub reset takes the adapter away for ~3 s (2026-12-28 on elroy).
++  bool bus_lost_ = false;
++  std::chrono::steady_clock::time_point bus_lost_since_;
++  std::chrono::steady_clock::time_point next_reconnect_attempt_;
++  double bus_reconnect_timeout_s_ = 30.0;
++  int bus_reconnect_interval_ms_ = 500;
++  // After the bus comes back, position-mode targets blend from where the joints actually
++  // are to the controller's command over reconnect_blend_s_, so a target that moved while
++  // the bus was away (leader arms streaming) is not chased at full speed.
++  double reconnect_blend_s_ = 2.0;
++  bool reconnect_blend_pending_ = false;  // seed blend_from_ from the next successful read
++  bool reconnect_blending_ = false;
++  std::chrono::steady_clock::time_point reconnect_blend_start_;
++  std::vector<double> reconnect_blend_from_;
++
++  /** @brief Mark the bus lost (first call logs and starts the timeout clock) */
++  void mark_bus_lost(const char * why);
++  /** @brief Position-mode target after the reconnect blend (identity when not blending) */
++  double reconnect_blended(size_t idx, double target);
++
+   // Unit conversion constants
+   static constexpr double STEPS_PER_REVOLUTION = 4096.0;
+   static constexpr double STEPS_TO_RAD = (2.0 * M_PI) / STEPS_PER_REVOLUTION;
+diff --git a/src/sts_hardware_interface.cpp b/src/sts_hardware_interface.cpp
+index dabc7fa..e84e92b 100644
+--- a/src/sts_hardware_interface.cpp
++++ b/src/sts_hardware_interface.cpp
+@@ -673,6 +673,13 @@ hardware_interface::CallbackReturn STSHardwareInterface::on_configure(
+     configure_ping_retry_delay_ms_ = node_->get_parameter("configure_ping_retry_delay_ms").as_int();
+     recovery_ping_retry_attempts_ = node_->get_parameter("recovery_ping_retry_attempts").as_int();
+     recovery_ping_retry_delay_ms_ = node_->get_parameter("recovery_ping_retry_delay_ms").as_int();
++    // Riding out a lost bus (adapter re-enumerating), see bus_lost_ in the header.
++    node_->declare_parameter<double>("bus_reconnect_timeout_s", bus_reconnect_timeout_s_);
++    node_->declare_parameter<int>("bus_reconnect_interval_ms", bus_reconnect_interval_ms_);
++    node_->declare_parameter<double>("reconnect_blend_s", reconnect_blend_s_);
++    bus_reconnect_timeout_s_ = node_->get_parameter("bus_reconnect_timeout_s").as_double();
++    bus_reconnect_interval_ms_ = node_->get_parameter("bus_reconnect_interval_ms").as_int();
++    reconnect_blend_s_ = node_->get_parameter("reconnect_blend_s").as_double();
+   }
+ 
+   // Create emergency stop service server (both mock and real hardware)
+@@ -1139,6 +1146,32 @@ hardware_interface::return_type STSHardwareInterface::read(
+   // actually keeps this inside its real-time budget when motors don't respond - SyncRead
+   // alone only helps in the healthy case; a single unresponsive motor can still block for
+   // up to communication_timeout_ms_ on its own, and those stack per motor within one cycle.
++  // Bus lost (the USB adapter went away): keep the last known state and retry the recovery
++  // every bus_reconnect_interval_ms_ until bus_reconnect_timeout_s_, instead of failing the
++  // hardware component on the first failed reopen.
++  if (bus_lost_) {
++    const auto now = std::chrono::steady_clock::now();
++    const double lost_s = std::chrono::duration<double>(now - bus_lost_since_).count();
++    if (lost_s > bus_reconnect_timeout_s_) {
++      RCLCPP_ERROR(logger_, "Bus on %s still lost after %.0f s - giving up",
++        serial_port_.c_str(), lost_s);
++      return hardware_interface::return_type::ERROR;
++    }
++    if (now < next_reconnect_attempt_) {
++      return hardware_interface::return_type::OK;
++    }
++    next_reconnect_attempt_ = now + std::chrono::milliseconds(bus_reconnect_interval_ms_);
++    if (!attempt_error_recovery()) {
++      return hardware_interface::return_type::OK;
++    }
++    RCLCPP_WARN(logger_, "Bus on %s is back after %.1f s; position targets blend in over %.1f s",
++      serial_port_.c_str(), lost_s, reconnect_blend_s_);
++    bus_lost_ = false;
++    consecutive_read_errors_ = 0;
++    consecutive_write_errors_ = 0;
++    // Fall through to a normal read this cycle; it seeds the reconnect blend.
++  }
++
+   servo_->syncReadPacketTx(
+     read_sync_ids_.data(), static_cast<u8>(read_sync_ids_.size()),
+     SMS_STS_PRESENT_POSITION_L, SYNC_READ_FEEDBACK_LEN);
+@@ -1189,10 +1222,8 @@ hardware_interface::return_type STSHardwareInterface::read(
+             "Error recovery successful");
+           consecutive_read_errors_ = 0;
+         } else {
+-          RCLCPP_ERROR(
+-            logger_,
+-            "Error recovery failed");
+-          return hardware_interface::return_type::ERROR;
++          mark_bus_lost("read recovery failed");
++          return hardware_interface::return_type::OK;
+         }
+       }
+       // Below threshold: tolerate the glitch, keep this motor's last known state, keep polling
+@@ -1281,6 +1312,16 @@ hardware_interface::return_type STSHardwareInterface::read(
+     put_state(ST_IS_MOVING, i, (raw_is_moving > 0) ? 1.0 : 0.0);
+   }
+ 
++  if (reconnect_blend_pending_) {
++    reconnect_blend_pending_ = false;
++    reconnect_blend_from_.assign(motor_ids_.size(), 0.0);
++    for (size_t i = 0; i < motor_ids_.size(); ++i) {
++      reconnect_blend_from_[i] = state_val(ST_POSITION, i);
++    }
++    reconnect_blend_start_ = std::chrono::steady_clock::now();
++    reconnect_blending_ = reconnect_blend_s_ > 0.0;
++  }
++
+   return hardware_interface::return_type::OK;
+ }
+ 
+@@ -1315,6 +1356,11 @@ hardware_interface::return_type STSHardwareInterface::write(
+     return hardware_interface::return_type::OK;
+   }
+ 
++  // Bus lost: nothing to talk to; read() is retrying the recovery.
++  if (bus_lost_) {
++    return hardware_interface::return_type::OK;
++  }
++
+   // Check for broadcast emergency stop (stops ALL motors)
+   if (hw_cmd_emergency_stop_ > 0.5 && !emergency_stop_active_) {
+     RCLCPP_WARN(logger_, "Emergency stop activated - stopping ALL motors and disabling torque");
+@@ -1372,7 +1418,7 @@ hardware_interface::return_type STSHardwareInterface::write(
+       double max_delta_rad = 0.0;
+       for (size_t j = 0; j < servo_motor_indices_.size(); ++j) {
+         size_t idx = servo_motor_indices_[j];
+-        double target_position = conversions::apply_limit(cmd_val(CMD_POSITION, idx), position_min_[idx], position_max_[idx], has_position_limits_[idx]);
++        double target_position = reconnect_blended(idx, conversions::apply_limit(cmd_val(CMD_POSITION, idx), position_min_[idx], position_max_[idx], has_position_limits_[idx]));
+         servo_sync_positions_[j] = conversions::radians_to_raw_position(target_position, position_center_[idx]);
+         servo_sync_deltas_[j] = std::abs(target_position - state_val(ST_POSITION, idx));
+         max_delta_rad = std::max(max_delta_rad, servo_sync_deltas_[j]);
+@@ -1417,7 +1463,7 @@ hardware_interface::return_type STSHardwareInterface::write(
+     } else {
+       // Individual writes for single servo motor or when SyncWrite disabled
+       for (size_t idx : servo_motor_indices_) {
+-        double target_position = conversions::apply_limit(cmd_val(CMD_POSITION, idx), position_min_[idx], position_max_[idx], has_position_limits_[idx]);
++        double target_position = reconnect_blended(idx, conversions::apply_limit(cmd_val(CMD_POSITION, idx), position_min_[idx], position_max_[idx], has_position_limits_[idx]));
+         double max_speed = conversions::apply_limit(cmd_val(CMD_VELOCITY, idx), 0.0, velocity_max_[idx], has_velocity_limits_[idx]);
+ 
+         int raw_position = conversions::radians_to_raw_position(target_position, position_center_[idx]);
+@@ -1655,6 +1701,15 @@ hardware_interface::CallbackReturn STSHardwareInterface::on_error(
+     return hardware_interface::CallbackReturn::ERROR;
+   }
+ 
++  // The usual way here is a bus that never came back: with the port closed there is nothing
++  // to send, and the servos keep their last target with torque on. (Trying anyway used to
++  // abort the process inside readSCS on the closed port, 2026-12-28.)
++  if (!servo_->isOpen()) {
++    RCLCPP_ERROR(logger_, "Serial port %s is closed - cannot stop or release the motors",
++      serial_port_.c_str());
++    return hardware_interface::CallbackReturn::SUCCESS;
++  }
++
+   // Emergency stop: set all motors to safe state and disable torque
+   for (size_t i = 0; i < motor_ids_.size(); ++i) {
+     if (auto r = check(stop_motor(i, 254), "stop_motor"); r.has_value()) {
+@@ -1842,7 +1897,8 @@ Result STSHardwareInterface::check_write(int result, size_t idx, const char* ope
+       if (attempt_error_recovery()) {
+         consecutive_write_errors_ = 0;
+       } else {
+-        return std::string(operation) + " failed on motor " + std::to_string(motor_ids_[idx]);
++        // Not an error for the caller: read() keeps retrying until bus_reconnect_timeout_s_.
++        mark_bus_lost("write recovery failed");
+       }
+     }
+     // Below threshold (or recovery succeeded): tolerate the glitch, caller continues instead
+@@ -1958,9 +2014,41 @@ bool STSHardwareInterface::attempt_error_recovery()
+   }
+ 
+   RCLCPP_INFO(logger_, "Successfully recovered communication with all motors");
++  reconnect_blend_pending_ = true;
+   return true;
+ }
+ 
++/** @brief Mark the bus lost: read() and write() skip it, read() retries the recovery */
++void STSHardwareInterface::mark_bus_lost(const char * why)
++{
++  if (bus_lost_) {
++    return;
++  }
++  bus_lost_ = true;
++  reconnect_blending_ = false;
++  bus_lost_since_ = std::chrono::steady_clock::now();
++  next_reconnect_attempt_ = bus_lost_since_ + std::chrono::milliseconds(bus_reconnect_interval_ms_);
++  RCLCPP_ERROR(logger_,
++    "Bus on %s lost (%s) - holding the last state, retrying every %d ms for up to %.0f s",
++    serial_port_.c_str(), why, bus_reconnect_interval_ms_, bus_reconnect_timeout_s_);
++}
++
++/** @brief Blend a position-mode target from the reconnect position over reconnect_blend_s_ */
++double STSHardwareInterface::reconnect_blended(size_t idx, double target)
++{
++  if (!reconnect_blending_ || idx >= reconnect_blend_from_.size()) {
++    return target;
++  }
++  const double t = std::chrono::duration<double>(
++    std::chrono::steady_clock::now() - reconnect_blend_start_).count();
++  if (t >= reconnect_blend_s_) {
++    reconnect_blending_ = false;
++    return target;
++  }
++  const double alpha = t / reconnect_blend_s_;
++  return reconnect_blend_from_[idx] + alpha * (target - reconnect_blend_from_[idx]);
++}
++
+ /** @brief Emergency stop service callback */
+ void STSHardwareInterface::emergency_stop_callback(
+   const std_srvs::srv::SetBool::Request::SharedPtr req,
+diff --git a/test/test_scserial_unplug.cpp b/test/test_scserial_unplug.cpp
+new file mode 100644
+index 0000000..21267e6
+--- /dev/null
++++ b/test/test_scserial_unplug.cpp
+@@ -0,0 +1,80 @@
++// SCSerial must survive its adapter going away: a USB hub reset closes the port under a
++// running ros2_control_node (2026-12-28 on elroy). Reading a closed port used to reach
++// FD_SET(-1), which _FORTIFY_SOURCE turns into an abort of the whole process.
++
++#include <gtest/gtest.h>
++
++#include <chrono>
++#include <cstdlib>
++#include <fcntl.h>
++#include <unistd.h>
++
++#include <scservo/SMS_STS.h>
++
++namespace
++{
++class ExposedSerial : public SMS_STS
++{
++public:
++  using SCSerial::readSCS;
++};
++
++double seconds_since(std::chrono::steady_clock::time_point t0)
++{
++  return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++}
++}  // namespace
++
++TEST(SCSerialUnplug, ReadOnNeverOpenedPortReturnsZero)
++{
++  ExposedSerial s;
++  unsigned char buf[8];
++  EXPECT_FALSE(s.isOpen());
++  EXPECT_EQ(s.readSCS(buf, sizeof(buf)), 0);
++  EXPECT_EQ(s.Ping(1), -1);
++}
++
++TEST(SCSerialUnplug, ReadAfterFailedReopenReturnsZero)
++{
++  ExposedSerial s;
++  EXPECT_FALSE(s.begin(1000000, "/dev/nonexistent-sts-adapter"));
++  EXPECT_FALSE(s.isOpen());
++  unsigned char buf[8];
++  EXPECT_EQ(s.readSCS(buf, sizeof(buf)), 0);
++  EXPECT_EQ(s.ReadPos(1), -1);  // what on_error's stop_motor did when it aborted
++}
++
++TEST(SCSerialUnplug, HangupMidReadStopsWithoutNegativeCount)
++{
++  int master = posix_openpt(O_RDWR | O_NOCTTY);
++  ASSERT_GE(master, 0);
++  ASSERT_EQ(grantpt(master), 0);
++  ASSERT_EQ(unlockpt(master), 0);
++  const char * slave = ptsname(master);
++  ASSERT_NE(slave, nullptr);
++
++  ExposedSerial s;
++  s.IOTimeOut = 50;
++  ASSERT_TRUE(s.begin(1000000, slave));
++  ASSERT_TRUE(s.isOpen());
++
++  unsigned char buf[8] = {};
++  const unsigned char two[2] = {0xFF, 0xFF};
++  ASSERT_EQ(write(master, two, 2), 2);
++  EXPECT_EQ(s.readSCS(buf, 2), 2);
++
++  // Two bytes of a four byte reply, then the adapter disappears.
++  ASSERT_EQ(write(master, two, 2), 2);
++  usleep(20000);
++  close(master);
++  const auto t0 = std::chrono::steady_clock::now();
++  int got = s.readSCS(buf, 4);
++  EXPECT_GE(got, 0);
++  EXPECT_LE(got, 2);
++  EXPECT_LT(seconds_since(t0), 1.0);  // no spinning on read() == 0 / -1
++
++  // And again, with nothing left to read.
++  EXPECT_EQ(s.readSCS(buf, 4), 0);
++  s.end();
++  EXPECT_FALSE(s.isOpen());
++}
