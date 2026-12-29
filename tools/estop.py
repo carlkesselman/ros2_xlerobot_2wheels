@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Emergency stop for every servo bus: arms, head and wheels.
+"""Emergency stop for every servo bus: arms and head. Not the wheels of the ODrive base: those stop on the command
+timeout, or with the switch on the drill battery (docs/platform.md, section 5).
 
 Calls sts_hardware_interface's /emergency_stop_<component> service on each bus. The servos lose
 torque, so the arms go limp and can fall, hold an arm before releasing a stopped robot. Each bus

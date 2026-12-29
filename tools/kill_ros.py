@@ -12,10 +12,10 @@ cleanup this session kept doing by hand, several times, on both the Jetson and t
 Run it on whichever machine has the stuck processes - it only ever looks at local processes, no
 SSH/multi-host orchestration. Matches every process this project's launch files start: the
 bringup stack (robot_state_publisher, ros2_control_node, controller spawners), cameras, lidar,
-MoveIt's move_group, the Nav2/SLAM stack, and teleop/safety (joy_node, twist_mux,
-safety_supervisor, mcp_presence_guard). Deliberately does NOT match interactive tools you want to
-keep running across a cleanup - RViz2, the Rerun viewer, your editor/terminal, ssh sessions, this
-script's own `ros2 launch` parent shells are matched (so the whole tree goes), but a bare `ros2`
+MoveIt's move_group, the Nav2/SLAM stack, teleop/safety (joy_node, twist_mux, servo_guard,
+safety_supervisor, mcp_presence_guard) and the operator station (leader arms, head, viewer).
+Deliberately does NOT match interactive tools you want to keep running across a cleanup - RViz2,
+the Rerun viewer, your editor/terminal, ssh sessions. This script's own `ros2 launch` parent shells are matched (so the whole tree goes), but a bare `ros2`
 CLI command (topic echo, node list, ...) is not, since those patterns are intentionally specific
 executable names, not a broad "ros2" substring match.
 
@@ -50,6 +50,8 @@ PATTERNS = [
     "ros2_control_node",
     "controller_manager/spawner",
     "usb_cam_node_exe",
+    "realsense2_camera_node",
+    "topic_tools/throttle",            # the light camera copies for the remote viewers
     "move_group",
     "ldlidar_container",
     "ldlidar_lifecycle_manager",
@@ -69,6 +71,14 @@ PATTERNS = [
     "twist_mux/twist_mux",
     "xlerobot_teleop/safety_supervisor",
     "xlerobot_teleop/mcp_presence_guard",
+    "xlerobot_teleop/servo_guard",
+    "xlerobot_teleop/arm_servo_teleop",
+    "xlerobot_teleop/leader_arms",
+    "xlerobot_teleop/head_teleop",
+    "xlerobot_teleop/glasses_head",
+    "xlerobot_teleop/station_viewer",
+    "moveit_servo/servo_node",
+    "foxglove_bridge/foxglove_bridge",
     "objperc.node",                    # object perception service (run by its venv's python)
     "xlerobot_skills/skill_server",
     "xlerobot_executive/executive",

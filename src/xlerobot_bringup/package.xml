@@ -4,8 +4,8 @@
   <name>xlerobot_bringup</name>
   <version>0.0.1</version>
   <description>
-    Controller configs and top level launch for the XLeRobot two-wheel base.
-    Phase 1 scope: base only. Arm controllers get added once phase 3 starts.
+    Controller configs and top level launch files for XLeRobot: base, arms, head,
+    cameras and lidar.
   </description>
   <maintainer email="tfoldi@xsi.hu">Tamas Foldi</maintainer>
   <license>Apache-2.0</license>
@@ -20,12 +20,15 @@
   <exec_depend>diff_drive_controller</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>joint_trajectory_controller</exec_depend>
+  <exec_depend>forward_command_controller</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>foxglove_bridge</exec_depend>
   <exec_depend>usb_cam</exec_depend>
   <exec_depend>orbbec_camera</exec_depend>
+  <exec_depend>realsense2_camera</exec_depend>
+  <exec_depend>topic_tools</exec_depend>
   <exec_depend>rmw_cyclonedds_cpp</exec_depend>
   <exec_depend>image_proc</exec_depend>
   <exec_depend>depth_image_proc</exec_depend>

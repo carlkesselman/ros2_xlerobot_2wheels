@@ -1,38 +1,18 @@
 #!/usr/bin/env python3
-"""Watches per-joint temperature and current from sts_hardware_interface and
-stops the robot before something cooks or stalls. See ARCHITECTURE §4.4.
+"""The base's watchdog: holds twist_mux's e-stop lock (/e_stop) while the robot's joint states are missing.
 
-temperature/current/voltage are exported as custom-named state interfaces,
-not the standard position/velocity/effort triple. joint_state_broadcaster
-can't put those in sensor_msgs/JointState, there's no field for them, they
-go out on /dynamic_joint_states instead (control_msgs/DynamicJointState).
-This subscribes to that topic; the threshold logic below is still a
-placeholder.
+It listens to /dynamic_joint_states only for its rate. When nothing has come for WATCHDOG_TIMEOUT_S the control
+loop is not running, or not reaching us, so the wheels must not be commanded; the lock clears by itself once the
+states are back. The skills and the executive stop on /e_stop too.
 
-Rust (rclrs) is the target for nodes written for this project; this one is
-still Python/rclpy since rclrs on Jazzy has open install/build issues and
-this stub isn't load-bearing yet.
-
-Don't wire trigger_estop to sts_hardware_interface's own /emergency_stop
-service: with two bus instances that service name collides, a call only
-reaches one bus. Use controller_manager's switch_controller to deactivate
-everything instead, see ARCHITECTURE §4.4.
+Servo temperature and stall are servo_guard's job (servo_guard.py), which holds or cuts the servos concerned
+whatever commands them. See ARCHITECTURE §4.4.
 """
 
 import rclpy
 from rclpy.node import Node
 from control_msgs.msg import DynamicJointState
 from std_msgs.msg import Bool
-
-# STS3215 datasheet gives no hard shutdown temperature for continuous duty.
-# 65C is conservative for a servo with no active cooling, doing sustained
-# navigation work. Tune down if joints run hotter than expected in practice.
-TEMPERATURE_LIMIT_C = 65.0
-
-# Placeholder, current units and scale depend on what sts_hardware_interface
-# actually reports, check against the real hardware before trusting this.
-STALL_CURRENT_THRESHOLD = 0.8
-STALL_VELOCITY_THRESHOLD = 0.01
 
 WATCHDOG_TIMEOUT_S = 0.25  # tighter than upstream's 500ms host watchdog
 
@@ -50,11 +30,6 @@ class SafetySupervisor(Node):
 
     def on_dynamic_joint_states(self, msg: DynamicJointState):
         self.last_msg_time = self.get_clock().now()
-        # TODO: msg.joint_names lines up with msg.interface_values, each entry
-        # has its own interface_names/values list ("temperature", "current",
-        # ...). Real threshold check against TEMPERATURE_LIMIT_C /
-        # STALL_CURRENT_THRESHOLD goes here, still not written.
-        pass
 
     def check_watchdog(self):
         # twist_mux's estop lock (timeout: 0.0) never expires on its own -

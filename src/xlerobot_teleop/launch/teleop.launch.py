@@ -1,7 +1,6 @@
 """Joystick teleop with twist_mux in front of the base controller, plus the
-safety supervisor. Nav2's cmd_vel_nav plugs into the same mux once phase 2
-exists, so the joystick keeps override priority over autonomy from day one
-instead of being bolted on after the fact.
+safety supervisor. Nav2's cmd_vel_nav plugs into the same mux, where the
+joystick keeps override priority over it.
 
 The stack has two halves that can run on different machines:
 

@@ -23,7 +23,7 @@ setup(
     zip_safe=True,
     maintainer="Tamas Foldi",
     maintainer_email="tfoldi@xsi.hu",
-    description="Joystick teleop and safety supervisor for XLeRobot 2-wheel base",
+    description="Teleop (joystick, leader arms, head, station viewer) and safety nodes for XLeRobot",
     license="Apache-2.0",
     tests_require=["pytest"],
     entry_points={

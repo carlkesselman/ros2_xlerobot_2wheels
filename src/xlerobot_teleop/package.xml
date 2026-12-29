@@ -4,10 +4,10 @@
   <name>xlerobot_teleop</name>
   <version>0.0.1</version>
   <description>
-    Joystick teleop and the safety supervisor. The supervisor is the important
-    part, see ARCHITECTURE §4.4, it watches per-joint temperature and current
-    from sts_hardware_interface and cuts torque or stops the base before
-    something cooks or stalls.
+    Teleop: joystick base, leader arms, head (gamepad or Viture glasses) and the
+    operator station's viewer. Safety: servo_guard holds a stalled or overheating
+    servo, safety_supervisor stops the base when joint states stop arriving,
+    mcp_presence_guard gates agent motion on the operator. See ARCHITECTURE §4.4.
   </description>
   <maintainer email="tfoldi@xsi.hu">Tamas Foldi</maintainer>
   <license>Apache-2.0</license>
