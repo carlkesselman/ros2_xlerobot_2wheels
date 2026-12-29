@@ -45,8 +45,7 @@ defaults:
 # wrist cameras are /dev/cam_left and /dev/cam_right, from its own 99-cameras.rules, bound to hub
 # ports 2.2.2 and 2.2.4. Its head camera is a RealSense D415, read here as a plain UVC camera: its
 # colour stream (YUYV) is interface 1.3 of the device on root port 2, the only thing on that
-# port. That works until sensor:=realsense exists (docs/rosie-port-plan.md 2.3); it gives
-# colour only, no depth.
+# port. That is the fallback without sensor:=realsense and gives colour only, no depth.
 cameras:
   head:
     device:

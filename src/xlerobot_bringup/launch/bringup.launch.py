@@ -209,12 +209,11 @@ def generate_launch_description():
         # rad/s, raises every arm joint's speed limits for leader-arm teleop (xlerobot.urdf.xacro);
         # 0 keeps robot_dimensions.yaml's planning limits
         DeclareLaunchArgument("arm_max_velocity", default_value="0"),
-        # off by default: bus1 (head pan/tilt) isn't wired on a base-only
-        # robot, see xlerobot.urdf.xacro. Flip on once the head is plugged in.
+        # off by default, so a base-only bringup opens no servo bus (the head is on bus1)
         DeclareLaunchArgument("with_head", default_value="false"),
         # off by default for the same reason: both SO-101 arms are on bus1/bus2, and
         # with_arms:=true adds their joints to ros2_control (real buses, or use
-        # use_mock_hardware:=true to see the model). Controllers come with phase 3.
+        # use_mock_hardware:=true to see the model) and spawns their controllers.
         DeclareLaunchArgument("with_arms", default_value="false"),
         # false: no wheels (the ODrive's pack can stay off), see the docstring
         DeclareLaunchArgument("with_base", default_value="true"),
@@ -227,9 +226,9 @@ def generate_launch_description():
         DeclareLaunchArgument("record", default_value="false"),
         DeclareLaunchArgument("foxglove", default_value="false"),
         DeclareLaunchArgument("cameras", default_value="false"),
-        # usbcam | gemini, see xlerobot.urdf.xacro - usbcam is a plain webcam, the common
-        # case; gemini (Orbbec Gemini 2) adds depth/point cloud/IMU for builds that have
-        # one. Also selects which driver cameras.launch.py brings up for "head" - see its
+        # usbcam | gemini | realsense, see xlerobot.urdf.xacro - usbcam is a plain webcam;
+        # gemini (Orbbec Gemini 2) adds depth/point cloud/IMU; realsense (the D415 on Carl's
+        # cart) adds aligned depth. Also selects which driver cameras.launch.py brings up for "head" - see its
         # own docstring.
         DeclareLaunchArgument("sensor", default_value="usbcam"),
         DeclareLaunchArgument("lidar", default_value="false"),

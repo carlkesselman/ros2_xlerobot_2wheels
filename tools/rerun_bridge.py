@@ -22,13 +22,14 @@ The LD19 scan (/ldlidar_node/scan) is drawn as points in its own frame, coloured
 by beam angle from red at scan angle 0, next to arrows for the scan's zero direction
 and the robot's front, so the mounting yaw can be checked by eye.
 
-Camera video is taken from the ffmpeg_image_transport topics
-(<camera>/image_raw/ffmpeg, H.264 or H.265 packets) and logged as an encoded
-video stream, so nothing is decoded or re-encoded here. Cameras are found
-while running, so they can start after the bridge.
+Camera video is the robot's throttled JPEG copy (<camera>/viewer/compressed) by
+default, or with --video h264 the ffmpeg_image_transport topics
+(<camera>/image_raw/ffmpeg, H.264 or H.265 packets) as an encoded video stream.
+Neither is decoded or re-encoded here. Cameras are found while running, so they
+can start after the bridge.
 
-The head camera's depth stream (<camera>/depth/image_raw, 16-bit, hardware-registered to
-color) is logged alongside its color video and camera_info at the same entity, so the
+The head camera's depth stream (<camera>/depth_viewer/image_raw, the robot's shrunk copy, or
+<camera>/depth/image_raw, 16-bit, hardware-registered to color) is logged alongside its color video and camera_info at the same entity, so the
 viewer back-projects it into a colored 3D point cloud on its own - no point cloud topic
 is subscribed to or parsed here.
 

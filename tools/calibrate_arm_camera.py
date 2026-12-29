@@ -45,7 +45,7 @@ import cv2.aruco as aruco
 import numpy as np
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
-from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy,
+from rclpy.qos import (DurabilityPolicy, QoSProfile, ReliabilityPolicy,
                        qos_profile_sensor_data)
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation as R
@@ -266,7 +266,6 @@ def head_board_in_base(cap, board, dic):
 def collect(cap, a, board, dic, T_bb):
     K, D = camera_matrices(cap.info[a.arm])
     samples, last_msg, last_stamp = [], 0.0, 0.0
-    names = [f"{a.arm}_arm_{j}_joint" for j in JOINTS]
     print("move the arm so its camera sees the board, hold it still, then move on. Ctrl-C finishes.")
     while len(samples) < a.samples:
         try:

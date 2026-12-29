@@ -101,11 +101,11 @@ def save_pdf(output, page_size):
     output.parent.mkdir(parents=True, exist_ok=True)
     page.save(str(output), "PDF", resolution=DPI)
     print(f"saved {output} ({page_size}, {page_w_mm:.0f}x{page_h_mm:.0f} mm)")
-    print(f"print at Actual Size / 100% scale (NOT Fit to Page), then verify with a ruler:")
+    print("print at Actual Size / 100% scale (NOT Fit to Page), then verify with a ruler:")
     print(f"  - the marker's black square should measure {HOME_MARKER_SIZE_M * 100:.1f} cm per side")
     print(f"  - the reference line should measure exactly {RULER_LENGTH_CM:.0f}.0 cm")
-    print(f"if either is off, your printer rescaled the page - fix the print dialog, don't just "
-          f"edit HOME_MARKER_SIZE_M to match a wrong print.")
+    print("if either is off, your printer rescaled the page - fix the print dialog, don't just "
+          "edit HOME_MARKER_SIZE_M to match a wrong print.")
 
 
 def main():

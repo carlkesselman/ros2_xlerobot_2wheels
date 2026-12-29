@@ -208,7 +208,7 @@ def main():
     stamp_s = time.strftime("%Y%m%d_%H%M%S")
     path = os.path.join(out_dir, f"cube_{stamp_s}.csv")
     sess_dir = os.path.join(out_dir, f"cube_{stamp_s}")
-    rows, summary = [], []
+    summary = []
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["footprint", "frame", "x_mm", "y_mm", "yaw_deg", "iou", "dx_mm", "dy_mm", "dyaw_deg", "markers"])

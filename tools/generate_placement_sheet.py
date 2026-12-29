@@ -14,7 +14,6 @@ import argparse
 import json
 import math
 import os
-import sys
 
 import cv2  # noqa: E402
 import cv2.aruco as aruco  # noqa: E402

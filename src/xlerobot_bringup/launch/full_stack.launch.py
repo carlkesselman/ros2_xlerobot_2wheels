@@ -19,8 +19,7 @@ costmaps block their configure step on the odom transform and the lifecycle mana
 actually publishing scans is a real failure mode, not a hypothetical one: Nav2's own lifecycle
 bringup times out waiting for the map transform and tears the whole navigation launch back down
 again, which then also looks like slam_toolbox "crashed" even though it exited cleanly as a side
-effect - see project memory from 2026-10-02 if this happens again despite the delay (it shouldn't,
-but the delay is a mitigation, not a guarantee against a sufficiently slow lidar enumeration).
+effect (seen 2026-10-02; the delay is a mitigation, not a guarantee against a sufficiently slow lidar enumeration).
 
 slam:=true and localization:=true can't both be true (navigation.launch.py itself refuses that
 combination - they'd both try to publish map -> odom). Neither is on by default, matching

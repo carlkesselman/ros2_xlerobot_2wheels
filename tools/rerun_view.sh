@@ -1,7 +1,7 @@
 #!/bin/bash
 # Rerun view of the robot from the operator station (the Mac): the three cameras, the lidar scan
 # and the robot model, via tools/rerun_bridge.py. The bridge runs here and subscribes over the
-# network: camera video arrives as H.264 (about 2 Mbit/s per camera) and is not re-encoded.
+# network: camera video arrives as throttled JPEG, or as H.264 with --video h264, and is not re-encoded.
 #
 #   pixi run tools/rerun_view.sh [rerun_bridge.py args]
 #

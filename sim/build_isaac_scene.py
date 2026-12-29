@@ -122,7 +122,7 @@ def add_robot_to_stage(imported_usd_path):
     stage = omni.usd.get_context().get_stage()
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
 
-    xform = stage.DefinePrim("/World", "Xform")
+    stage.DefinePrim("/World", "Xform")
     robot_prim = stage.DefinePrim(ROBOT_PRIM_PATH, "Xform")
     robot_prim.GetReferences().AddReference(imported_usd_path)
 

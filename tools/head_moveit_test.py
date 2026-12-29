@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Quick MoveIt2 check for the "head" group: plan+execute to a small joint target via move_group,
 matching moveit_smoke_test.py's pattern."""
-import sys
 import time
 
 import rclpy

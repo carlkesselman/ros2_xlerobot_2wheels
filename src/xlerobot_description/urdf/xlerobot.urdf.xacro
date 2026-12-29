@@ -32,15 +32,13 @@
   <xacro:arg name="sensor"            default="usbcam"/>
   <!-- none | ld19, the 2D lidar under the second basket -->
   <xacro:arg name="lidar"             default="ld19"/>
-  <!-- arms are phase 3, description only for now -->
+  <!-- the two SO-101 arms: model, and their joints in ros2_control -->
   <xacro:arg name="with_arms"         default="false"/>
-  <!-- Arm and head joints without command interfaces: torque off, states only. Stays
-       true until they are calibrated, see docs/arms-bringup.md. Wheels are not affected. -->
+  <!-- Arm and head joints without command interfaces: torque off, states only. True here,
+       but bringup.launch.py passes false unless told otherwise. Wheels are not affected. -->
   <xacro:arg name="torque_off"    default="true"/>
-  <!-- head pan/tilt (bus1, motor_id 7/8) is phase 3 too - not wired on the
-       robot yet. Without this, bus1's ros2_control component still gets
-       declared for head_pan/head_tilt alone and tries to open bus1_port,
-       which doesn't exist until the head is actually plugged in. -->
+  <!-- head pan/tilt (bus1, motor_id 7/8). False leaves them out, so a base-only
+       bringup doesn't try to open bus1_port. -->
   <xacro:arg name="with_head"         default="false"/>
   <!-- The wheels' ros2_control hardware (the ODrive). false leaves it out, so the arms and head come up with the
        base's pack switched off: leader-arm recording doesn't move the cart. The wheels stay in the model. -->

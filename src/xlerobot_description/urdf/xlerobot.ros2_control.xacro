@@ -18,7 +18,7 @@
   only reaches one bus. Each bus below sets instance_id to its component
   name, giving /emergency_stop_xlerobot_bus1 and _bus2 (what
   tools/estop.py calls). Each still stops only its own bus, so don't build
-  the safety supervisor around these, see ARCHITECTURE.md section 4.4.
+  a robot-wide stop on one of them, see ARCHITECTURE.md section 4.4.
 
   hold_position_on_activate must stay true: upstream defaults it to false, and then the
   position command sits at its initial 0.0 and torque-on drives every arm joint to the model's
@@ -54,7 +54,7 @@
       <state_interface name="position"/>
       <state_interface name="velocity"/>
       <state_interface name="effort"/>
-      <!-- safety supervisor uses these -->
+      <!-- servo_guard reads the temperatures (/dynamic_joint_states) -->
       <state_interface name="temperature"/>
       <state_interface name="current"/>
       <state_interface name="voltage"/>

@@ -4,7 +4,7 @@
 # probably wrong. See ARCHITECTURE.md, calibration section.
 
 xlerobot:
-  # Carl's cart (branch rosie): the brushless ODrive base, see docs/rosie-port-plan.md. Base values marked
+  # Carl's cart (branch rosie): the brushless ODrive base, see docs/platform.md. Base values marked
   # "cart" come from ../XLeRobot (branch rosie-config, config/cart-remote.yaml) and were measured on this cart.
   # Everything still marked TODO, and the head, arms and lidar blocks further down, are the reference robot's
   # numbers until they are measured or calibrated here.
@@ -331,7 +331,7 @@ xlerobot:
 
   # --- LD19 2D lidar, low on the cart frame ---
   # Carl's cart: on the centreline over the drive axle, in the gap between the bottom basket's rim and the
-  # middle basket's underside, scan plane about 0.30-0.35 m (docs/rosie-port-plan.md, section 2.4).
+  # middle basket's underside, scan plane at 0.375 m (docs/platform.md, sections 3.5 and 6.2).
   # The mount is the Fusion design "Lidar Base" (LD19 Lower/Upper Plate, built and measured 2026-11-13):
   # a two-piece clamp on the middle basket's mesh floor with an arm reaching forward past the
   # front wall, the LD19 hung upside down from its tip with its axis over the drive axle. x, y,

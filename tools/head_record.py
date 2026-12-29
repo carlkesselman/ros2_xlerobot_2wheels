@@ -13,7 +13,6 @@ checking the depth scale against the board: hold the board flat and still at sev
 """
 import argparse
 import os
-import sys
 import time
 
 import cv2  # noqa: E402

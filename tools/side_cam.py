@@ -15,7 +15,6 @@ camera had when it opened, so frames taken minutes apart are comparable. The len
 ~/.ros/side_cam.yaml. Runs on the laptop, not on the Jetson.
 """
 import argparse
-import os
 import pathlib
 import select
 import sys
