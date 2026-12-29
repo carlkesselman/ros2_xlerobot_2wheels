@@ -9,8 +9,14 @@ While it isn't following, nothing is sent, so the d-pad (head_teleop) and anythi
 
 The glasses' orientation comes from their own IMU fusion over USB (viture_imu.py; it needs the udev rule in
 docs/operator-station.md): their yaw turns the head's pan and their pitch its tilt, and roll (tilting your head
-sideways) does nothing. gain scales both (1: the robot's head turns as far as yours). The targets are clamped to the joints' limits from /robot_description and go to
+sideways) does nothing. gain scales both (1: the robot's head turns as far as yours). The targets are clamped to the joints' limits from /robot_description, and pan further to
+pan_limit_deg either side: the URDF allows +-183 deg, but on 2026-12-28 the pan stalled near 123 deg, short of a
+136 deg target built up over several clutches, and servo_guard held the head. They go to
 /head_controller/joint_trajectory as single points, like head_teleop's.
+
+Starting to follow releases a servo_guard hold, but only one on the head alone (it sends servo_guard "reset", as
+leader_arms does when the arms engage): pressing the follow button is the operator taking the head back. A hold on
+an arm is left for the leader arms' engage.
 
 /glasses_head/status (latched String, JSON) says whether the glasses are streaming and whether it's following, for
 the station viewer.
@@ -63,6 +69,7 @@ class GlassesHead(Node):
         p("tilt_joint", "head_tilt_joint")
         p("pan_left_sign", 1.0)        # head_teleop's: positive pan turns left, positive tilt looks up
         p("tilt_up_sign", 1.0)
+        p("pan_limit_deg", 90.0)       # pan targets stay within this either side of centre (0: joint limits only)
         gp = lambda name: self.get_parameter(name).value  # noqa: E731
 
         layout = gp("joy_layout")
@@ -75,6 +82,7 @@ class GlassesHead(Node):
         self.glasses_signs = (gp("yaw_left_sign"), gp("pitch_up_sign"))
         self.joints = (gp("pan_joint"), gp("tilt_joint"))
         self.signs = (gp("pan_left_sign"), gp("tilt_up_sign"))
+        self.pan_limit = math.radians(gp("pan_limit_deg"))
 
         self.lock = threading.Lock()
         self.angles = None             # the glasses' newest (yaw, pitch) in rad
@@ -87,6 +95,7 @@ class GlassesHead(Node):
         self.target = None
         self.sent = None
         self.status = None
+        self.guard = {}                # servo_guard's newest status
 
         self.pub = self.create_publisher(JointTrajectory, "/head_controller/joint_trajectory", 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -94,6 +103,8 @@ class GlassesHead(Node):
         self.create_subscription(Joy, "joy", self.on_joy, 10)
         self.create_subscription(JointState, "/joint_states", self.on_joint_states, 10)
         self.create_subscription(String, "/robot_description", self.on_description, latched)
+        self.create_subscription(String, "/servo_guard/status", self.on_guard, latched)
+        self.guard_pub = self.create_publisher(String, "/servo_guard/command", 10)
         self.create_timer(self.period, self.tick)
         self.reader = threading.Thread(target=self.read_imu, daemon=True)
         self.reader.start()
@@ -152,11 +163,24 @@ class GlassesHead(Node):
                 self.get_logger().warn("follow: no head joint states (bringup with_head:=true?)",
                                        throttle_duration_sec=5.0)
                 return
+            self.release_head_hold()
             pan, tilt = (self.measured[j] for j in self.joints)
             self.ref = (*angles, pan, tilt)
             self.target = [pan, tilt]
             self.sent = None
         self.following = on
+
+    def on_guard(self, msg):
+        try:
+            self.guard = json.loads(msg.data)
+        except ValueError:
+            self.guard = {}
+
+    def release_head_hold(self):
+        held, cut = self.guard.get("held", {}), self.guard.get("cut", {})
+        if set(held) == {"head_controller"} and not cut:
+            self.get_logger().warn(f"follow: releasing servo_guard's head hold ({held['head_controller']})")
+            self.guard_pub.publish(String(data="reset"))
 
     def on_joint_states(self, msg):
         for name, pos in zip(msg.name, msg.position):
@@ -199,6 +223,11 @@ class GlassesHead(Node):
             if joint in self.limits:
                 lo, hi = self.limits[joint]
                 want[i] = min(max(want[i], lo), hi)
+            if i == 0 and self.pan_limit > 0:
+                # never further out than pan_limit, nor than where the head was when following started (no
+                # pull back the moment the button goes down)
+                bound = max(self.pan_limit, abs(pan0))
+                want[i] = min(max(want[i], -bound), bound)
             self.target[i] += (1.0 - self.alpha) * (want[i] - self.target[i])
         if self.sent is not None and max(abs(a - b) for a, b in zip(self.target, self.sent)) < self.deadband:
             return

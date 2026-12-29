@@ -174,6 +174,11 @@ The glasses' yaw drives the pan and their pitch the tilt; tilting your head side
 `follow_button`, and `yaw_left_sign` / `pitch_up_sign` (+1 and -1 on the Luma Pro: yaw grows turning left, pitch
 falls looking up. The tilt was backwards with +1, found on the robot 2026-12-28).
 
+The pan stays within `pan_limit_deg` (90) either side of centre. The URDF allows 183, but on 2026-12-28 clutching
+round several times took the pan to a 136 deg target, it stalled near 123 deg, and servo_guard held the head
+(**head held** on the bar; the glasses and d-pad then do nothing). Pressing L1 now releases a hold that is on the
+head alone; a hold on an arm still waits for the leader arms' X.
+
 The glasses' IMU is read over USB (`viture_imu.py`, Viture's first protocol, no Viture SDK; the Luma Pro streams
 roll, pitch and yaw at 60 Hz). `python3 src/xlerobot_teleop/xlerobot_teleop/viture_imu.py` prints them for 10 s.
 The hidraw devices are root-only without this udev rule, installed on rosie 2026-12-19:

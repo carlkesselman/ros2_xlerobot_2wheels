@@ -146,20 +146,33 @@ class ServoGuard(Node):
         else:
             self.get_logger().warn(f"unknown command {msg.data!r} (reset)")
 
+    def decode_raw(self, data, msg_type, what):
+        """A sample deserialized, or None for one that won't: skip it rather than die. On 2026-12-28 leader_arms
+        died on a /dynamic_joint_states sample Fast CDR couldn't read, around a bringup restart; this node reads
+        the same topic the same way and must outlive that."""
+        try:
+            return deserialize_message(data, msg_type)
+        except Exception as e:  # noqa: BLE001 - rclpy raises RMWError, not exported for catching by name
+            self.get_logger().warn(f"skipping an unreadable {what} sample ({len(data)} bytes): {e}",
+                                   throttle_duration_sec=5.0)
+            return None
+
     def decode(self, now):
         for c, s in self.ctrl.items():
             if s["raw"] is None:
                 continue
-            m = deserialize_message(s["raw"], JointTrajectoryControllerState)
+            m = self.decode_raw(s["raw"], JointTrajectoryControllerState, c)
             s["raw"] = None
+            if m is None:
+                continue
             s["joints"] = list(m.joint_names)
             s["ref"] = dict(zip(m.joint_names, m.reference.positions))
             s["fb"] = dict(zip(m.joint_names, m.feedback.positions))
             s["at"] = now
         if self.dynamic_raw is not None:
-            m = deserialize_message(self.dynamic_raw, DynamicJointState)
+            m = self.decode_raw(self.dynamic_raw, DynamicJointState, "/dynamic_joint_states")
             self.dynamic_raw = None
-            for name, iv in zip(m.joint_names, m.interface_values):
+            for name, iv in (zip(m.joint_names, m.interface_values) if m is not None else ()):
                 values = dict(zip(iv.interface_names, iv.values))
                 if "temperature" in values:
                     hist = self.temp_hist.setdefault(name, deque(maxlen=self.temp_samples))
@@ -168,7 +181,8 @@ class ServoGuard(Node):
                         self.temps[name] = statistics.median(hist)
                 if "position" in values:
                     self.positions[name] = values["position"]
-            self.temps_at = now
+            if m is not None:
+                self.temps_at = now
         elif now - self.temps_at > 5.0:
             self.temps, self.temp_hist = {}, {}   # none for a while: don't act on old readings
 

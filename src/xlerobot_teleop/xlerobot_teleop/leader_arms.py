@@ -284,7 +284,15 @@ class LeaderArms(Node):
         data, self.dynamic_raw = self.dynamic_raw, None
         now = time.monotonic()
         if data is not None:
-            msg = deserialize_message(data, DynamicJointState)
+            try:
+                msg = deserialize_message(data, DynamicJointState)
+            except Exception as e:  # noqa: BLE001 - rclpy's RMWError
+                # 2026-12-28 one sample Fast CDR couldn't read (around a bringup restart) killed this node mid-teleop.
+                # Skip it: temps_at is not refreshed, so a run of them ages the temps out as with bringup down.
+                self.get_logger().warn(f"skipping an unreadable /dynamic_joint_states sample: {e}",
+                                       throttle_duration_sec=5.0)
+                data = None
+        if data is not None:
             ours = {j["name"] for a in self.arms.values() for j in a["joints"].values()}
             for name, iv in zip(msg.joint_names, msg.interface_values):
                 if name in ours and "temperature" in iv.interface_names:
