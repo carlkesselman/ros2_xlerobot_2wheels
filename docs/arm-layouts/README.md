@@ -1,7 +1,7 @@
 # Arm mount layouts on the top basket
 
 A study. Layout B is now the model's layout (`shoulders: front_corners` in `robot_dimensions.yaml`, 2026-11-04);
-the URDF files here are the study's snapshots, nothing in the launch files uses them. Generated 2026-11-04 by
+the variants' URDFs are not kept here, the tool writes them again. Generated 2026-11-04 by
 `tools/arm_layout_reach.py` from `xlerobot.urdf.xacro with_arms:=true use_ros2_control:=false`, current
 `robot_dimensions.yaml`. Only the two `*_arm_mount_joint` origins differ between the files.
 

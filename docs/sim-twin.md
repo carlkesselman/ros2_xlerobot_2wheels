@@ -314,9 +314,6 @@ Setup:
 - Verify `base_link`'s cart body mesh placement against the real robot,
   not just upstream's reference numbers.
 - Tune joint drive gains against the real servo's torque curve.
-- Reference real meshes for the head (`head_pantilt.xacro` is still
-  placeholder geometry).
-- Extend the scene to include the arms once phase 3 starts.
 - Migrate off the deprecated `ROS2PublishJointState.inputs:targetPrim`.
 
 ## MuJoCo twin (Mac)

@@ -1,12 +1,11 @@
 # Carl's XLeRobot: the platform
 
 What the robot is made of, how it is connected and powered, and every measurement the stack depends on, with its
-status. Standard XLeRobot 0.4.0 except where this says otherwise. Branch `rosie`; the porting plan is
-[rosie-port-plan.md](rosie-port-plan.md).
+status. Standard XLeRobot 0.4.0 except where this says otherwise. Branch `rosie`.
 
 Sources: `../XLeRobot` (branch `rosie-config`: `config/README.md`, `ORIN-SETUP.md`, `RUNNING.md`, `cart-remote.yaml`,
 `operator-leader-host.yaml`, the udev rules, `servo_tools/hw.py`, `odrive_check.py`), the lerobot fork's `FORK.md`, and
-Carl (2026-11-01). All the questions in §7 are answered; §6 lists the measurements still to take.
+Carl (2026-11-01). §6 lists the measurements still to take, §7 what the stack doesn't do yet on this cart.
 
 ## 1. Machines
 
@@ -16,14 +15,14 @@ Carl (2026-11-01). All the questions in §7 are answered; §6 lists the measurem
   ─────────────────────                         ───────────────────────
   2 SO-101 leader arms         leader actions    2 SO-101 follower arms + wrist cams
   8BitDo SF30 Pro gamepad      ─────────────>    2-DOF head + RealSense D415
-  Rerun viewer                 <─────────────    2 brushless hub wheels on an ODESC
-                                  video          LD19 lidar
+  station viewer on a monitor  <─────────────    2 brushless hub wheels on an ODESC
+  or Viture glasses               video          LD19 lidar
                        wifi, network "homenet"
 ```
 
 | | rosie | elroy | HomeBoy (Mac mini) |
 |---|---|---|---|
-| Role | operator station: leaders, gamepad, viewer | the robot: motors, sensors, ROS stack | development, build (pixi), RViz, viewer; leader arms and gamepad; LeRobot datasets and policies ([lerobot.md](lerobot.md)) |
+| Role | operator station: leaders, gamepad, station viewer, glasses ([operator-station.md](operator-station.md)) | the robot: motors, sensors, ROS stack | development, build (pixi), RViz, viewer; leader arms and gamepad; LeRobot datasets and policies ([lerobot.md](lerobot.md)) |
 | Hardware | Raspberry Pi 5 | Jetson Orin Nano Super developer kit, 8 GB | Mac mini, M5 Pro (15-core CPU, 16-core GPU), 48 GB |
 | OS | Raspberry Pi OS | JetPack 7 (Ubuntu 24.04, CUDA 13) | macOS 27 |
 | Network | wifi `wlan0`, connection `preconfigured`, 192.168.1.100 | wifi `wlP1p1s0` (RTL8822CE), connection `homenet` | |
@@ -57,6 +56,7 @@ is away; nothing on the robot side can stop them without the bus.
 | Left leader arm | SO-101 leader, Feetech bus board `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B90149222-if00` |
 | Right leader arm | SO-101 leader, Feetech bus board `/dev/serial/by-id/usb-1a86_USB_Single_Serial_5A68009991-if00` (replaced 2026-11-21, was `5A7A017922`) |
 | Gamepad | 8BitDo SF30 Pro, wired, PlayStation-compatible mode (`054c:05c4`, 6 axes, 13 buttons). Left stick Y forward/back, right stick X turn, D-pad head, R1/L2 speed up/down. Re-probe if it power-cycles into another mode |
+| Display | a monitor, or Viture Luma Pro glasses, whose IMU can also point the head (`hud:=true head_tracking:=true`, [operator-station.md](operator-station.md)) |
 | Leader calibration | lerobot JSONs on rosie (`~/.cache/huggingface/lerobot/calibration/`) |
 | Power | mains: the Pi 5 on a standard Raspberry Pi USB-C power supply; the leader arms on their own DC power supply. Nothing at the operator station is on the cart's batteries |
 
@@ -76,8 +76,9 @@ developer kit takes 9-20 V on the barrel; 20 V is the top of that range). Four U
 | 2 | `usb-1a86_USB_Single_Serial_5B91028673-if00` | 1-6 | right arm |
 
 - 14 servos, 1 Mbps half-duplex TTL. The head depends on bus 1: a missing head servo stops the left arm too.
-- Servo profile from the lerobot setup: arm Acceleration 100 (limits inrush; both buses once went silent from the
-  first all-joints command), head Goal_Velocity 600 / Acceleration 40.
+- Servo profile: `servo_acceleration: 254` for every position joint (`robot_dimensions.yaml`, since 2026-11-14, for
+  leader-arm teleop). The lerobot setup used 100 for the arms to limit inrush, after both buses once went silent from
+  the first all-joints command; see the supply note in §5.
 - Calibration: lerobot JSONs on elroy, `so_follower/xlerobot_arms_{left,right}.json`.
 - Udev: ModemManager must ignore `1a86` (`98-feetech-no-mm.rules`); the user is in `dialout`.
 
@@ -154,9 +155,10 @@ Anker SOLIX C300 DC (288 Wh LiFePO4, 300 W total, 600 W surge)
 
 The C300 DC's figures are from retailer listings (not checked against Anker's own sheet): 288 Wh, 300 W
 continuous with 600 W surge, two 140 W USB-C PD ports, a 120 W car socket. The car socket's 10 A is the limit that
-matters: it carries all 14 servos, and the arm Acceleration of 100 (§3.2) exists because twelve arm servos starting at
-once from rest tripped the supply, cutting both buses on a run's first command. Keep that profile; a servo
-supply with more current would be the fix if the arms ever need to move harder.
+matters: it carries all 14 servos, and under lerobot twelve arm servos starting at once from rest tripped the supply,
+cutting both buses on a run's first command. lerobot's arm Acceleration of 100 was the fix. The ROS stack now runs 254
+(§3.2) for less teleop lag, so if both buses ever go silent together at the start of a move, suspect this first: go
+back to 100, or fit a servo supply with more current.
 
 Rough run time, to be measured (§6.5): the Solix carries the Orin (up to ~25 W), the hub, cameras and lidar
 (~5-10 W) and the servos (a few W holding, tens of W moving), on the order of 50-80 W, so about 3-4 h. The drill
@@ -244,7 +246,7 @@ robot's value standing in; "—" = no value yet. Where: `dims` = `robot_dimensio
 |---|---|---|---|
 | Arm mount x, y (pan axes), z (base bottom), yaw | **0.054 behind, ±0.1356, 0.772 m, forward (`shoulders: front_corners`, Fusion "XLeRobot 0.4 Upper Body Split Shoulders"), built and measured 2026-11-13: horn to axle 54 mm both arms, horn to horn 10 11/16 in, platform 1/4 in under the rim (CAD 0.0593, 0.759)**. The rear shoulders are retired | rear values: cart, CAD (Fusion upper body), 2026-11-02: pan axes 67 mm ahead of the shoulders' backs against the inside of the rear wall, 265.7 mm apart; z from the neck box's slot resting on the rim (tape 0.765); yaw ref. The reference robot's mount and frame corrections are reset | CAD |
 | Servo calibration (`zero_step` per joint) | cart values in `robot_dimensions.yaml` | cart, 2026-11-13: each arm held stretched straight forward, read raw; gripper = range_min + 244. Right wrist_flex is a new servo, recalibrated the same day (`servo.sh recal`). The left wrist_flex's calibrated middle is about 16° off straight, so its full down travel maps to -2.08 rad, past the model's -1.66 limit | `tools/calibrate_arm.py`, arms held straight |
-| Model offsets, frame and mount corrections | ref values | ref | `tools/calibrate_arm_camera.py` (ChArUco, 20 poses per arm), `tools/arm_accuracy.py --fit` |
+| Model offsets, frame and mount corrections | model offsets reset to 0 on 2026-11-22; the corrections are ref values | ref | `tools/calibrate_arm_camera.py` (ChArUco, 20 poses per arm), `tools/arm_accuracy.py --fit` |
 | Wrist camera extrinsics | ref values | ref | `calibrate_arm_camera.py` |
 | Wrist camera intrinsics | — | — | `tools/calibrate_camera_charuco.py` |
 | Rest and folded poses | ref values | ref | `calibrate_arm.py status` with the arms parked |
@@ -258,10 +260,12 @@ robot's value standing in; "—" = no value yet. Where: `dims` = `robot_dimensio
 | ODESC bus voltage at rest and under acceleration (sag on the drill battery) | — | `odrive-check.sh --watch` |
 | Run time on the Solix, and on the drill battery | — | Solix: its display's watts and remaining time during a session; drill battery: `odrive-check.sh --watch` voltage over a session |
 
-## 7. Open questions
+## 7. Not done yet on this cart
 
-1. ~~What powers the ODESC?~~ A 20 V 4 Ah drill battery (2026-11-01), §5.
-2. ~~What powers the hub, the Pi 5 and the leader arms?~~ Hub: the Solix's USB-C1. Pi 5: a standard Raspberry Pi power supply. Leader arms: their own DC supply (2026-11-01).
-3. ~~Which Solix?~~ Anker SOLIX C300 DC (2026-11-01), §5.
-4. ~~Emergency stop or main switch?~~ Two switches: the drill battery connector's cuts the base, the 12 V car plug adapter's cuts the servos (2026-11-01), §5.
-5. ~~Other parts?~~ None (2026-11-01): the list above is complete.
+- **MoveIt's octomap gets no depth with `sensor:=realsense`.** `sensors_3d.yaml` reads
+  `/cameras/head/depth/points_low`, which only the Gemini branch of `cameras.launch.py` publishes, so planning doesn't
+  avoid what the head camera sees.
+- **No depth layer in Nav2's costmaps.** They see only the lidar's plane at 0.375 m, so tabletops, counter edges and
+  shelves are invisible to them.
+- **No IMU.** The D415 has none, so odometry is the wheels alone, with slam_toolbox or AMCL correcting `map` → `odom`.
+  If yaw drifts in turns in place, add one on the base (e.g. a BNO085) and fuse it with `robot_localization`.

@@ -238,7 +238,7 @@ Nothing out there covers these, and they are the actual work:
    `sts_hardware_interface` turns out to need.
 3. **Multi-turn wheel position accumulation**, see §4.1. Sharpest risk here.
 4. **Calibration tooling**, given §1.4.
-5. **Safety supervisor** on the per-joint temperature and current interfaces.
+5. **Servo guard** on the per-joint temperatures and tracking errors.
 6. Bringup, Nav2 tuning and sensor integration for this machine.
 
 ---
@@ -350,8 +350,8 @@ timing stats should answer it for real once there's hardware to run it on.
 ### 4.4 Safety
 
 STS3215 is a hobby servo with no external thermal cutout, driving a top heavy cart with two
-arms on it. The per-joint temperature and current interfaces are there, so a supervisor node
-should:
+arms on it. The per-joint temperature and current interfaces are there. The first two below are
+`servo_guard.py`; the watchdog is `cmd_vel_timeout` plus `safety_supervisor.py`:
 
 - stop the base and hold arm position over a temperature threshold,
 - detect stall (high current, zero velocity, non-zero command) and release torque,
@@ -379,7 +379,7 @@ too, small fix (name the internal node from the hardware component's own `info_.
 
 ## 5. Perception, still open
 
-`xlerobot_perception` picks the sensor by launch argument, because the sensor question is
+`cameras.launch.py` (`xlerobot_bringup`) picks the sensor by launch argument, because the sensor question is
 not settled.
 
 **On hand:**
@@ -452,7 +452,7 @@ safe to run again after applying a suggestion, to converge over a couple of iter
 | R3 | Bus 2 contention, arms starve wheel updates | Odometry jitter while manipulating | Instrument from day one. Split controller managers by rate. |
 | R4 | ~~`wheel_radius` really is 0.0635 not 0.05~~ Measured (0.0625) and spot-checked at 1 m (§1.4) | Only the full 5 m+ calibration run from §6 is still outstanding | Run the §6 procedure before trusting odometry past a few meters. |
 | R5 | ~~Gemini unusable for cuVSLAM (§5)~~ Resolved 2026-10-05: it's a Gemini 2 (misidentified before), confirmed working, color/depth/IR/IMU all live | cuVSLAM/nvblox adoption itself is still a separate, not-yet-started decision | n/a - lidar + slam_toolbox remains the navigation baseline either way, Isaac is an upgrade, not a dependency. |
-| R6 | Servo thermal/stall limits under long navigation | Shutdown mid mission, maybe damage | `safety_supervisor.py` already subscribes to `/dynamic_joint_states` and defines `TEMPERATURE_LIMIT_C`/`STALL_CURRENT_THRESHOLD`, but `on_dynamic_joint_states` doesn't check them yet - the threshold logic itself is an unwritten `# TODO`, not just untuned. Still open. |
+| R6 | Servo thermal/stall limits under long navigation | Shutdown mid mission, maybe damage | Built: `servo_guard.py` watches every commanded servo's temperature and tracking error, holds the ones that stall or overheat, and cuts their torque as a last resort. `safety_supervisor.py` is only the joint-states watchdog. |
 | R7 | Top heavy cart tips under hard acceleration | Broken hardware | Conservative accel limits in `diff_drive_controller` and the velocity smoother from the start. |
 | R8 | Upstream says 0.4.0 is the last Feetech / SO101 chassis version | Platform moves to brushless | Keep the hardware behind `ros2_control`, then a brushless base swaps one plugin instead of the stack. The ODrive variant already exists upstream. |
 | R9 | ~~Orin NX is on JetPack 6.2, current Isaac ROS needs 7.2 (§2.3)~~ Resolved: reflashed to JetPack 7.2 (L4T 39.2.0), confirmed on the actual board | cuVSLAM/nvblox/cuMotion adoption itself is still a separate, not-yet-started decision | n/a - phase 4 can start whenever it's prioritized, no OS-level blocker left, see ADR-0002. |
@@ -515,9 +515,9 @@ ros2_xlerobot_2wheels/          # the repo is a colcon workspace
 ├── src/
 │   ├── xlerobot_description/   # xacro, meshes, dimensions, rviz
 │   ├── xlerobot_bringup/       # controller configs, top level launch
-│   ├── xlerobot_teleop/        # joystick, twist mux, safety supervisor
+│   ├── xlerobot_teleop/        # joystick, leader arms, twist mux, servo guard, safety supervisor
 │   ├── xlerobot_navigation/    # slam_toolbox, Nav2, EKF params
-│   └── xlerobot_perception/    # sensor agnostic camera and lidar bringup
+│   └── ...                     # MoveIt, object perception, skills, executive, LeRobot: see README.md
 ├── tools/                      # calibration and bus diagnostics
 ├── docs/decisions/             # ADRs
 └── xlerobot.repos              # community deps via vcs

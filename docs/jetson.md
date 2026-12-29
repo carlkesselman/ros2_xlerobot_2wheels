@@ -33,6 +33,11 @@ DDS), and `vcs import` brings the community packages that are built from source.
 
 ## 3. DDS: Cyclone with large socket buffers
 
+> **Carl's cart (branch `rosie`) runs Fast DDS, not Cyclone.** elroy's bringup, rosie's station and the Mac's viewers
+> are all started without `tools/ros_env.sh`, see [operator-station.md](operator-station.md). Every process must use the same
+> RMW, so don't source it there unless you switch all three machines: the TUI and the MCP server load it themselves and
+> won't talk reliably to a bringup started by hand.
+
 Every ROS process on the robot uses the settings in `tools/ros_env.sh`: Cyclone DDS
 (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`), discovery on the subnet, and `tools/cyclonedds.xml`. The TUI, the MCP
 server and the stack start script load it themselves; for your own shells, add to `~/.bashrc`:

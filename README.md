@@ -3,6 +3,11 @@
 ROS 2 Jazzy stack for [XLeRobot](https://github.com/Vector-Wangel/XLeRobot) **0.4.0**, the servo two-wheel
 differential drive version, on a Jetson Orin (or any PC with an NVIDIA GPU).
 
+> **This fork's `rosie` branch runs a different robot:** brushless hub wheels on an ODrive, a RealSense D415, and a
+> Raspberry Pi operator station with leader arms. [docs/platform.md](docs/platform.md) describes it and
+> [docs/operator-station.md](docs/operator-station.md) runs it. Where the two disagree with this README or
+> ARCHITECTURE.md, which describe the reference robot, they are right.
+
 It runs the XLeRobot hardware (CAD, motor conventions, kinematics) under `ros2_control` instead of LeRobot's Python
 control path, so Nav2, MoveIt 2 and Isaac ROS run on it natively. Upstream stays the hardware project and the
 imitation-learning path; the two don't depend on each other.
@@ -18,7 +23,7 @@ Running on the real robot:
   see [ADR-0003](docs/decisions/0003-perception-sensor.md); colour cameras on both wrists
 - [x] Object poses on demand: open-vocabulary detector, segmentation and a pose fit on TensorRT, about 2 mm on a cube,
   see [ADR-0005](docs/decisions/0005-object-perception.md)
-- [x] Teleop: joystick base, dual-stick arms, safety supervisor watching servo temperature and current
+- [x] Teleop: joystick base, dual-stick arms, leader arms; a servo guard that holds a stalled or overheating servo
 - [x] Hand-guided record and replay, also of both arms together
 - [x] Console UI to start, stop and check the stack (`tools/xlerobot_tui.py`)
 - [x] MCP server for agent control, and a Rerun bridge for timeline debugging
@@ -56,13 +61,18 @@ The repo is a colcon workspace; clone and build in place.
 src/xlerobot_description/         xacro, meshes, measured dimensions and calibration results
 src/xlerobot_bringup/             controller configs and the top-level launch files
 src/xlerobot_moveit_config/       MoveIt 2 for both arms and the head
-src/xlerobot_teleop/              joystick, twist mux, safety supervisor
+src/xlerobot_teleop/              joystick, leader arms, station viewer, twist mux, servo guard, safety supervisor
 src/xlerobot_navigation/          slam_toolbox, Nav2, robot_localization
-src/xlerobot_perception/          camera and lidar bringup
+src/xlerobot_odrive_hardware/     ros2_control interface for the ODrive base
 src/xlerobot_object_perception/   on-demand object pose service
+src/xlerobot_skills/              robot skills as ROS actions (move_arm, look_at, detect, approach, touch, align)
+src/xlerobot_executive/           runs plans of skills, watches them, stops on a fault
+src/xlerobot_skill_msgs/          the skills' and executive's messages
 src/xlerobot_lerobot/             LeRobot datasets and policies (SmolVLA) over the topics, on the Mac (docs/lerobot.md)
 sim/                              Isaac Sim twin
 tools/                            TUI, calibration, diagnostics, MCP server, see docs/tools.md
+docs/platform.md                  Carl's cart: machines, wiring, power, measurements
+docs/operator-station.md          leader arms, gamepad and viewer on rosie
 docs/setup.md                     setting up and calibrating a robot, step by step
 docs/jetson.md                    preparing the Jetson for the full stack (DDS, network, USB, power)
 docs/arms-bringup.md              bringing up the arms safely
@@ -147,7 +157,7 @@ Not taken: the ZMQ host/client control path, the `lerobot` runtime dependency, t
 Full list with licenses in [ARCHITECTURE §3](ARCHITECTURE.md#3-what-comes-from-the-community). The main one is
 [`adityakamath/sts_hardware_interface`](https://github.com/adityakamath/sts_hardware_interface) (Apache-2.0), the
 `ros2_control` interface for Feetech STS servos with per-joint operating modes and the temperature, current and
-voltage readings the safety supervisor uses. `xlerobot.repos` pulls it from
+voltage readings (`servo_guard` watches the temperatures). `xlerobot.repos` pulls it from
 [`tfoldi/sts_hardware_interface`](https://github.com/tfoldi/sts_hardware_interface) `main`, which carries the fixes made
 here (each also sent upstream as a PR).
 

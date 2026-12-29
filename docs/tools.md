@@ -52,6 +52,10 @@ Downloaded model weights, exported ONNX files and TensorRT engines live in `~/.c
 
 | Tool | What it does |
 |---|---|
+| `install_ros_jazzy.sh` | The sudo half of preparing the robot's computer ([jetson.md](jetson.md)): ROS 2 Jazzy, the build tools and the system settings. |
+| `setup_venv.sh` | Creates or updates the tools' Python venvs, see above. |
+| `ros_env.sh`, `cyclonedds.xml` | The Cyclone DDS settings, sourced by the TUI and the MCP server. Not used on Carl's cart, see [jetson.md](jetson.md#3-dds-cyclone-with-large-socket-buffers). |
+| `sts_servo_acceleration.patch`, `sts_bus_reconnect.patch` | Local patches to `sts_hardware_interface` on elroy, applied in this order after a `vcs import` ([platform.md](platform.md#1-machines)). |
 | `xlerobot_setup_usb_modules.py` | Pins `/dev/xle-bus1`/`xle-bus2` and camera/microphone device names via udev rules, matched by USB physical port and serial - run once per machine. See the main [README's bus layout section](../README.md#bus-layout). |
 
 ## Running the robot
@@ -77,7 +81,7 @@ The order to run the calibrations in, and where each result goes, is in [setup.m
 |---|---|
 | `calibrate_arm.py` | `status` reads positions/temperature/voltage for an arm or the head, read-only. `calibrate` runs lerobot's own procedure (middle pose, then a sweep) and writes the result in lerobot's calibration file format. Its `Bus` class (raw Feetech protocol 0 over serial) is also what several raw-protocol diagnostics below import directly. |
 | `fake_sts_bus.py` | Fakes two Feetech servo buses on ptys, so `sts_hardware_interface` (the real driver) can run against them with no hardware attached - for mock-hardware bringup. Logs every torque/goal write with the resulting position. |
-| `estop.py` | Emergency stop (and `--release`) across every bus at once, calling `sts_hardware_interface`'s per-bus `/emergency_stop_<component>` service on each. |
+| `estop.py` | Emergency stop (and `--release`) across both servo buses at once (arms and head, not the ODrive wheels), calling `sts_hardware_interface`'s per-bus `/emergency_stop_<component>` service on each. |
 | `calibrate_wheel_odometry.py` | Drives a measured calibration motion (`straight-line` or `rotate-in-place`) and suggests the `wheel_radius`/`wheel_separation_multiplier` correction to apply by hand in `controllers.yaml`. See [ARCHITECTURE §6](../ARCHITECTURE.md#6-calibration). |
 
 ## Joint and controller diagnostics
@@ -96,6 +100,9 @@ The order to run the calibrations in, and where each result goes, is in [setup.m
 | `moveit_smoke_test.py` | End-to-end MoveIt check against whatever's running (mock, the Isaac twin, or the real robot): plans and executes to the rest pose and a nearby pose, moves the gripper, checks IK against FK, and confirms an in-collision goal is refused. |
 | `head_moveit_test.py` | Quick plan+execute check for the `head` MoveIt group. |
 | `generate_moveit_collisions.py` | Generates the self-collision matrix (adjacent/default/always/never link pairs) the way the Setup Assistant does, without its GUI - queries `move_group`'s `/check_state_validity` over random poses. |
+| `arm_accuracy.py` | Measures where the claw tip really lands over the placement sheet; `--fit` turns that into `mount_correction` for `robot_dimensions.yaml`. |
+| `arm_layout_reach.py` | Compares arm mount layouts on the top basket by reachable workspace, and writes each one's URDF ([arm-layouts](arm-layouts/README.md)). |
+| `basket_corner_gauge.py` | A printable paper gauge for the top basket's inside corner radius. |
 | `move_to_pose.py` | Plans and executes a Cartesian move of an arm's gripper to an `(x, y, z)` point (position-only IK), for targets that come from vision rather than a fixed joint configuration. |
 | `goto_position.py`, `save_position.py`, `list_positions.py`, `playback_sequence.py` | Named-position workflow: save the current joint configuration of a MoveIt group under a name, list what's saved, move to one, or move through several in sequence. Shared storage in `position_store.py` (`src/xlerobot_bringup/config/saved_positions.yaml`, curated and tracked in git). |
 
@@ -151,7 +158,7 @@ The order to run the calibrations in, and where each result goes, is in [setup.m
 | Tool | What it does |
 |---|---|
 | `rerun_bridge.py` | Streams the robot model, odometry, velocities, Nav2 goal/plan, lidar scan, the SLAM map, camera video and the head camera's depth (back-projected into a 3D point cloud on the viewer side) into [Rerun](https://rerun.io/) for timeline debugging - complements RViz/Foxglove rather than replacing them. Also has a Logs tab combining `/rosout` with the MCP server's own call log, and a Policy tab: `lerobot.sh policy`'s planned chunks against the measured arm joints. |
-| `rerun_view.sh` | Runs `rerun_bridge.py` on the Mac operator station and opens the viewer there: `pixi run tools/rerun_view.sh`. Needs `tools/setup_venv.sh rerun` once, and bringup on the robot with `cameras:=true lidar:=true`. The video arrives as H.264, about 2 Mbit/s per camera. |
+| `rerun_view.sh` | Runs `rerun_bridge.py` on the Mac operator station and opens the viewer there: `pixi run tools/rerun_view.sh`. Needs `tools/setup_venv.sh rerun` once, and bringup on the robot with `cameras:=true lidar:=true`. The video arrives as throttled JPEG; `--video h264` takes the full-rate H.264 instead, about 2 Mbit/s per camera. |
 | `lerobot.sh` | LeRobot on the Mac over ROS ([lerobot.md](lerobot.md)): `record` leader-arm demonstrations into a LeRobot dataset, run a `policy` (SmolVLA, ACT; dry run unless `--live`), or a `fake_robot` to test both without the robot. Runs `src/xlerobot_lerobot` on `~/venvs/xlerobot-lerobot` (`tools/setup_venv.sh lerobot`). |
 
 ## MCP server
